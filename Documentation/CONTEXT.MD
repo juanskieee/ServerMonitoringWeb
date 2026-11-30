@@ -50,6 +50,39 @@ See `AGENTS.md` for development rules and `OPERATIONS.MD` for setup and troubles
 
 ---
 
+# Optional local agent pilot
+
+- Existing WMI behavior is the default. An inventory entry with `UseAgent: true`
+  receives resource metrics from the local agent inbox instead of remote WMI.
+  The false/default property is omitted during serialization to preserve old WMI revisions.
+- The pilot receiver is disabled unless `AgentPilot:ServerId` and a 64-character
+  random hex `AgentPilot:Token` are configured privately on the central host.
+  Only that enabled, opted-in entry can accept reports. HTTPS and its bearer token
+  are required; the agent never bypasses certificate validation or follows redirects.
+  Tokens are deployment secrets, not inventory values or Git content.
+- POST /api/agent/metrics accepts only bounded validated CPU/RAM/fixed-drive measurements
+  and sample UTC time; no remote commands, credentials or ping state. One latest report
+  is held in memory, bound to inventory revision. Replays/out-of-order samples,
+  invalid values and accepted reports less than five seconds apart are rejected.
+  Sender clock must be synchronized (30s past / 5s future acceptance window).
+- Only the existing metrics worker persists the report, under the existing writer
+  lease and store lock; HTTP requests never write monitoring files. The dashboard
+  masks agent readings older than 35s and the worker reports unavailable/stale data.
+  Online/offline still depends solely on central ping. Receiver restart loses its inbox.
+- Agent/ServerMonitoringAgent.csproj is a separate Windows .NET 8 worker, excluded
+  from the web project's build/publish. It can run as a Windows Service under a
+  dedicated least-privileged identity. Local CPU uses existing GetSystemTimes
+  single-processor-group guard; memory uses GlobalMemoryStatusEx; fixed drives
+  use DriveInfo. It samples approximately every 10s plus collection/send time,
+  backs off 30s after send failure and sends no backlog. The HTTP timeout is 5s;
+  local OS calls are not guaranteed to finish within that time.
+- Pilot only; not enabled or installed by this change. HTTPS binding, certificate
+  trust, IIS authorization for the endpoint, restricted secrets, approved network
+  path, agent identity and actual Server 1 metrics must be validated by the operator.
+  Synthetic inbox tests added; build and runtime validation pending.
+
+---
+
 # Monitoring Storage
 
 - With `Monitoring:DataRoot` omitted, monitoring data defaults to `<ProjectRoot>\Logs`,

@@ -4,7 +4,7 @@
 		<TargetFramework>net8.0</TargetFramework>
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
-		<DefaultItemExcludes>$(DefaultItemExcludes);Legacy/**;artifacts/**;Tests/**;Logs/**</DefaultItemExcludes>
+		<DefaultItemExcludes>$(DefaultItemExcludes);Legacy/**;artifacts/**;Tests/**;Logs/**;Agent/**</DefaultItemExcludes>
 		<ApplicationIcon>wwwroot\LSDMonitoring.ico</ApplicationIcon>
 	</PropertyGroup>
 

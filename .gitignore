@@ -11,3 +11,5 @@ credentials.dat
 /servers.json
 collector.lock
 logs/
+# Agent pilot settings contain a deployment-only secret.
+/Agent/agentsettings.json
