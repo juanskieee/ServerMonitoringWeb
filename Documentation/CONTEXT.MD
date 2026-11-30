@@ -40,6 +40,7 @@ See `AGENTS.md` for development rules and `OPERATIONS.MD` for setup and troubles
 
 - `Models/Configurations.cs` contains `MonitoringOptions`, `MonitoringConfiguration`, and
   `InventoryConfiguration`. Path resolution is defined in `Services/DataPaths.cs`.
+- `PingIntervalSeconds` supports fractional seconds from 1 through 3600 and defaults to 1.5 (1500ms). The existing PeriodicTimer uses that value directly; slow batches still coalesce missed ticks. Metrics remain 10s and dashboard polling remains 1000ms. Settings are read at startup.
 - Visual Studio's JSON editor may request the external SchemaStore appsettings schema.
   Schema download failures are editor diagnostics; monitoring settings are validated
   independently at application startup. See `OPERATIONS.MD` for the editor setting.
@@ -105,7 +106,7 @@ Default structure:
   (November 30, 2026, PR #20): the operator reported a successful .NET 8 solution
   build (2.4 seconds), 26/26 offline checks passed and no CA1416 warnings in
   [Issue #17](https://github.com/juanskieee/ServerMonitoringWeb/issues/17#issuecomment-7265972494).
-  The later host/worker console diagnostics and publish exclusion need a fresh build and browser/publish verification. The operator reported IIS collection stalls without a manually launched EXE; standalone logs show WMI and storage access denials. The effective IIS identity, host lifetime, data path and write access are not established; source changes do not grant permissions or prove a hosting fix.
+  The operator subsequently verified the IIS host and successful writer-lease acquisition after a scoped data-directory ACL correction. Remaining WMI access denials and a CPU-provider warning are unresolved. Fractional ping interval binding/range checks were added to the offline harness; the new build, checks and deployed cadence still need operator validation. No live probes were performed for this change.
 
 ---
 
@@ -348,12 +349,13 @@ Spacing between sections is controlled by:
 ## Ping Log
 
 - Each server stores one pair of completed ping checks, newest first.
-- A new result after a full pair clears both old entries and starts the next pair.
-  Both successful and failed pings follow this storage behavior, unchanged by the UI.
-- Dashboard refreshes run every 3000ms without waiting for animations. Each successful
-  refresh replaces only the ping list and starts a browser-only CSS cycle, even if
-  the saved pair is unchanged: first entry immediately, second at 900ms, both hidden
-  at 1800ms until the next successful refresh. Initial page load uses the same cycle.
+- Each completed ping prepends the new entry and retains the preceding newest entry,
+  forming a rolling latest-two list. Both successful and failed pings follow this behavior.
+- Dashboard refreshes run every 1000ms without waiting for animations. Each successful
+  refresh replaces the active ping list and starts a browser-only CSS cycle, even if
+  the saved pair is unchanged: first entry immediately, second at 300ms, both hidden
+  at 600ms until the next successful refresh. Initial page load uses the same cycle.
+  Changing the collection interval does not change or decouple this visual cycle.
 - `visibility` preserves row heights. Unused rows stay hidden during a cycle;
   the waiting message stays visible when a displayed ping log has no real entries.
 - Removing a ping list ends its animation. No ping animation timers, callbacks,

@@ -43,7 +43,7 @@ public sealed record ServerSnapshot
     // Older JSON files omit this nullable field.
     public DateTimeOffset? LastMetricsUtc { get; init; }
 
-    // Current pair of ping checks, newest first; resets before the next pair.
+    // Rolling latest two completed ping checks, newest first.
     public PingLogEntry[] PingLog { get; init; } = [];
 
     // Non-fatal collection warning stored with the snapshot; not rendered raw.
