@@ -664,8 +664,9 @@ The ping log displays:
 
 - Up to two entries, with space reserved for both rows
 - Newest first
-- Both entries stay visible; the newest real entry gently fades to full opacity
-  over 1200ms when new markup arrives. Reduced-motion mode disables the animation.
+- On initial load or a new ping pair: first row immediately, second after 450ms,
+  both hidden at 900ms, both visible again at 1200ms if the pair has not changed.
+  Reduced-motion mode disables the flash. New data may interrupt the cycle.
 - Dashboard refresh interval: 1000ms; the visual effect does not delay requests
 - Collection interval: 1.5 seconds by default; it does not control the animation
 

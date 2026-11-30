@@ -315,7 +315,7 @@
     }
 
     // Full DOM equality includes exact timestamps, status, latency and placeholders.
-    // Keeping the same list prevents replaying the CSS highlight on unchanged data.
+    // Keeping the same list prevents replaying the CSS flash on unchanged data.
     if (currentPingLog && !currentPingLog.isEqualNode(incomingPingLog)) {
       currentPingLog.replaceWith(incomingPingLog);
     }

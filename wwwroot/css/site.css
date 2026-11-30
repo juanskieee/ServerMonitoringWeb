@@ -586,15 +586,27 @@ h1 {
   font-size: var(--font-sm);
 }
 
-/* Keep both entries readable; only the newest real entry gets a gentle highlight.
-   The animation runs on new markup, not on every dashboard request. */
-.ping-log > li:first-child:not(.ping-log-empty) {
-  animation: ping-log-entry 1200ms ease-out;
+/* Replay the two-row flash only on new markup. Restore visibility at the
+   end so an unchanged or stalled snapshot never remains hidden indefinitely. */
+.ping-log > li:not(.ping-log-empty) {
+  animation: ping-log-entry 1200ms step-end;
+}
+
+.ping-log > li:nth-child(2):not(.ping-log-empty) {
+  animation-name: ping-log-second-entry;
 }
 
 @keyframes ping-log-entry {
-  from { opacity: 0.85; }
-  to { opacity: 1; }
+  0% { visibility: visible; }
+  75% { visibility: hidden; }
+  100% { visibility: visible; }
+}
+
+@keyframes ping-log-second-entry {
+  0% { visibility: hidden; }
+  37.5% { visibility: visible; }
+  75% { visibility: hidden; }
+  100% { visibility: visible; }
 }
 
 .ping-log li {
@@ -882,7 +894,8 @@ code {
   }
 
   .card-error,
-  .ping-log > li:first-child:not(.ping-log-empty) {
+  .ping-log > li:not(.ping-log-empty),
+  .ping-log > li:nth-child(2):not(.ping-log-empty) {
     animation: none;
   }
 }
