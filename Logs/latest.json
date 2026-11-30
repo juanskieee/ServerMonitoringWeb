@@ -5,33 +5,33 @@
     "IpAddress": "10.27.1.192",
     "ConfigurationRevision": "25608BFE56AF998997D5471F9EAF944EBF88486DC7D02E967587305D7412617E",
     "IsOnline": true,
-    "CpuPercent": 14,
-    "RamPercent": 86.5745623563931,
+    "CpuPercent": 13,
+    "RamPercent": 32.29313499857827,
     "Disks": [
       {
         "Name": "C:",
-        "FreeGb": 24.87443456,
+        "FreeGb": 24.70807552,
         "SizeGb": 548.968329216
       },
       {
         "Name": "E:",
-        "FreeGb": 498.027098112,
+        "FreeGb": 499.355152384,
         "SizeGb": 1099.492749312
       }
     ],
-    "ResponseTimeMs": 2,
-    "LastPingUtc": "2026-11-30T03:44:55.6847979+00:00",
-    "LastMetricsUtc": "2026-11-30T03:44:53.0983182+00:00",
+    "ResponseTimeMs": 1,
+    "LastPingUtc": "2026-11-30T05:54:37.0981479+00:00",
+    "LastMetricsUtc": "2026-11-30T05:54:35.5472622+00:00",
     "PingLog": [
       {
-        "CheckedUtc": "2026-11-30T03:44:55.6847979+00:00",
+        "CheckedUtc": "2026-11-30T05:54:37.0981479+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 2
+        "ResponseTimeMs": 1
       },
       {
-        "CheckedUtc": "2026-11-30T03:44:53.6830173+00:00",
+        "CheckedUtc": "2026-11-30T05:54:35.1094633+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 5
+        "ResponseTimeMs": 1
       }
     ],
     "CollectionWarning": null,
@@ -43,33 +43,33 @@
     "IpAddress": "10.27.35.222",
     "ConfigurationRevision": "47035400C90EA7DAD4675A2D76F7C91CA534C91EB62CFF2E817D08461927DAFA",
     "IsOnline": true,
-    "CpuPercent": 9,
-    "RamPercent": 67.89663045689544,
+    "CpuPercent": 59,
+    "RamPercent": 67.79821357369649,
     "Disks": [
       {
         "Name": "C:",
-        "FreeGb": 1009.97353472,
+        "FreeGb": 1009.962962944,
         "SizeGb": 1098.917081088
       },
       {
         "Name": "E:",
-        "FreeGb": 4705.333563392,
+        "FreeGb": 4705.331838976,
         "SizeGb": 8795.956703232
       }
     ],
-    "ResponseTimeMs": 2,
-    "LastPingUtc": "2026-11-30T03:44:56.6516896+00:00",
-    "LastMetricsUtc": "2026-11-30T03:44:44.3478542+00:00",
+    "ResponseTimeMs": 5,
+    "LastPingUtc": "2026-11-30T05:54:38.0903511+00:00",
+    "LastMetricsUtc": "2026-11-30T05:54:26.860694+00:00",
     "PingLog": [
       {
-        "CheckedUtc": "2026-11-30T03:44:56.6516896+00:00",
+        "CheckedUtc": "2026-11-30T05:54:38.0903511+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 2
+        "ResponseTimeMs": 5
       },
       {
-        "CheckedUtc": "2026-11-30T03:44:54.6517124+00:00",
+        "CheckedUtc": "2026-11-30T05:54:36.0784857+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 4
+        "ResponseTimeMs": 1
       }
     ],
     "CollectionWarning": null,
@@ -81,31 +81,31 @@
     "IpAddress": "10.27.35.73",
     "ConfigurationRevision": "1443826EC21305FA6B65EB346806113B9242911B4436275D49A68E4A2E85E845",
     "IsOnline": true,
-    "CpuPercent": 10.25,
-    "RamPercent": 46.822395778976755,
+    "CpuPercent": 3.5,
+    "RamPercent": 40.34929313227634,
     "Disks": [
       {
         "Name": "C:",
-        "FreeGb": 812.54637568,
+        "FreeGb": 812.469559296,
         "SizeGb": 1098.916032512
       },
       {
         "Name": "E:",
-        "FreeGb": 6026.590138368,
+        "FreeGb": 6026.553769984,
         "SizeGb": 9895.468331008
       }
     ],
-    "ResponseTimeMs": 1,
-    "LastPingUtc": "2026-11-30T03:44:56.6521355+00:00",
-    "LastMetricsUtc": "2026-11-30T03:44:49.3110122+00:00",
+    "ResponseTimeMs": 2,
+    "LastPingUtc": "2026-11-30T05:54:38.0907476+00:00",
+    "LastMetricsUtc": "2026-11-30T05:54:31.6090314+00:00",
     "PingLog": [
       {
-        "CheckedUtc": "2026-11-30T03:44:56.6521355+00:00",
+        "CheckedUtc": "2026-11-30T05:54:38.0907476+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 1
+        "ResponseTimeMs": 2
       },
       {
-        "CheckedUtc": "2026-11-30T03:44:54.6524998+00:00",
+        "CheckedUtc": "2026-11-30T05:54:36.0791671+00:00",
         "IsOnline": true,
         "ResponseTimeMs": 2
       }
@@ -173,33 +173,33 @@
     "IpAddress": "10.27.32.233",
     "ConfigurationRevision": "329085ACF27D16AFE885FDC08E3F5E4C0EF89F5A8D05A93C7DFED6358371DE00",
     "IsOnline": true,
-    "CpuPercent": 9,
-    "RamPercent": 59.80472892947099,
+    "CpuPercent": 29,
+    "RamPercent": 59.75272441929807,
     "Disks": [
       {
         "Name": "C:",
-        "FreeGb": 32.207478784,
+        "FreeGb": 31.737389056,
         "SizeGb": 107.005079552
       },
       {
         "Name": "E:",
-        "FreeGb": 3366.096064512,
+        "FreeGb": 3366.078824448,
         "SizeGb": 4397.910192128
       }
     ],
     "ResponseTimeMs": 2,
-    "LastPingUtc": "2026-11-30T03:44:56.6517058+00:00",
-    "LastMetricsUtc": "2026-11-30T03:44:44.2312454+00:00",
+    "LastPingUtc": "2026-11-30T05:54:38.0903489+00:00",
+    "LastMetricsUtc": "2026-11-30T05:54:26.681765+00:00",
     "PingLog": [
       {
-        "CheckedUtc": "2026-11-30T03:44:56.6517058+00:00",
+        "CheckedUtc": "2026-11-30T05:54:38.0903489+00:00",
         "IsOnline": true,
         "ResponseTimeMs": 2
       },
       {
-        "CheckedUtc": "2026-11-30T03:44:54.6516856+00:00",
+        "CheckedUtc": "2026-11-30T05:54:36.0784858+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 2
+        "ResponseTimeMs": 1
       }
     ],
     "CollectionWarning": null,
@@ -211,33 +211,33 @@
     "IpAddress": "10.27.32.239",
     "ConfigurationRevision": "DE78E70428AFC0BB10E9234501055F7F2BC491A49C934F7B78F4DB36B90CDF1A",
     "IsOnline": true,
-    "CpuPercent": 37,
-    "RamPercent": 67.4778767459449,
+    "CpuPercent": 49,
+    "RamPercent": 66.6219421565924,
     "Disks": [
       {
         "Name": "C:",
-        "FreeGb": 78.920687616,
+        "FreeGb": 78.942912512,
         "SizeGb": 321.752395776
       },
       {
         "Name": "E:",
-        "FreeGb": 1047.323910144,
+        "FreeGb": 1047.312789504,
         "SizeGb": 2199.020105728
       }
     ],
-    "ResponseTimeMs": 3,
-    "LastPingUtc": "2026-11-30T03:44:56.6516281+00:00",
-    "LastMetricsUtc": "2026-11-30T03:44:44.429287+00:00",
+    "ResponseTimeMs": 1,
+    "LastPingUtc": "2026-11-30T05:54:36.0784857+00:00",
+    "LastMetricsUtc": "2026-11-30T05:54:26.7645855+00:00",
     "PingLog": [
       {
-        "CheckedUtc": "2026-11-30T03:44:56.6516281+00:00",
+        "CheckedUtc": "2026-11-30T05:54:36.0784857+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 3
+        "ResponseTimeMs": 1
       },
       {
-        "CheckedUtc": "2026-11-30T03:44:54.6516856+00:00",
+        "CheckedUtc": "2026-11-30T05:54:34.078258+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 3
+        "ResponseTimeMs": 1
       }
     ],
     "CollectionWarning": null,
@@ -250,11 +250,11 @@
     "ConfigurationRevision": "2A799ECD3D77BD7FC584896877D76DAD036139CE1B7DBB06655F8BBF15BE62D4",
     "IsOnline": true,
     "CpuPercent": 3,
-    "RamPercent": 10.145618788056666,
+    "RamPercent": 10.175373887849501,
     "Disks": [
       {
         "Name": "C:",
-        "FreeGb": 300.067708928,
+        "FreeGb": 300.0580096,
         "SizeGb": 321.753444352
       },
       {
@@ -269,16 +269,16 @@
       }
     ],
     "ResponseTimeMs": 2,
-    "LastPingUtc": "2026-11-30T03:44:55.6511233+00:00",
-    "LastMetricsUtc": "2026-11-30T03:44:51.8094273+00:00",
+    "LastPingUtc": "2026-11-30T05:54:37.0769461+00:00",
+    "LastMetricsUtc": "2026-11-30T05:54:34.2088803+00:00",
     "PingLog": [
       {
-        "CheckedUtc": "2026-11-30T03:44:55.6511233+00:00",
+        "CheckedUtc": "2026-11-30T05:54:37.0769461+00:00",
         "IsOnline": true,
         "ResponseTimeMs": 2
       },
       {
-        "CheckedUtc": "2026-11-30T03:44:53.6541228+00:00",
+        "CheckedUtc": "2026-11-30T05:54:35.0786112+00:00",
         "IsOnline": true,
         "ResponseTimeMs": 2
       }
