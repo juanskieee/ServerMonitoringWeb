@@ -122,12 +122,12 @@ public sealed class ServerCollector(
             _retry.TryRemove(server.Id, out _);
         }
 
-        // Prefer the IP address that successfully answered ping.
-        // If metrics cannot be collected from that address,
-        // try the remaining configured addresses.
-        var addresses =
-            server.IpAddresses
-                .OrderByDescending(address => address == preferredIp);
+        // Use the preferred IP first. In hostname mode the child always
+        // connects to the same name, so additional IP attempts would duplicate it.
+        IEnumerable<string> addresses = server.IpAddresses
+            .OrderByDescending(address => address == preferredIp);
+        if (server.WmiHostName is not null)
+            addresses = addresses.Take(1);
 
         foreach (var address in addresses)
         {
