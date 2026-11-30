@@ -589,7 +589,7 @@ h1 {
 /* Every successful dashboard refresh replaces all displayed ping lists.
    Restore visibility at the end if the next refresh is delayed or fails. */
 .ping-log > li:not(.ping-log-empty) {
-  animation: ping-log-entry 1200ms step-end;
+  animation: ping-log-entry 3600ms step-end;
 }
 
 .ping-log > li:nth-child(2):not(.ping-log-empty) {
@@ -604,7 +604,7 @@ h1 {
 
 @keyframes ping-log-second-entry {
   0% { visibility: hidden; }
-  37.5% { visibility: visible; }
+  50% { visibility: visible; }
   75% { visibility: hidden; }
   100% { visibility: visible; }
 }

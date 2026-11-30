@@ -1,5 +1,5 @@
 (() => {
-  const REFRESH_INTERVAL_MS = 1000;
+  const REFRESH_INTERVAL_MS = 3000;
   const REFRESH_TIMEOUT_MS = 8000;
   const RING_ANIMATION_DURATION_MS = 850;
   const RING_ANIMATION_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
