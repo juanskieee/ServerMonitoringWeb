@@ -1,11 +1,14 @@
 using System.Diagnostics;
 using System.Net;
 using System.Reflection;
+using System.Runtime.Versioning;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using ServerMonitoringWeb.Models;
 using ServerMonitoringWeb.Services;
+
+[assembly: SupportedOSPlatform("windows")]
 
 // Synthetic fixture only. Never invokes WMI, pings or starts the web host.
 if (args.FirstOrDefault() == "--fixture")

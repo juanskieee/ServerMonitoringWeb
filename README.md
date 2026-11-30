@@ -113,4 +113,4 @@ Read the [Production Safety Audit](Documentation/PRODUCTION-SAFETY-AUDIT.MD) bef
 - [PRODUCTION-SAFETY-AUDIT.MD](Documentation/PRODUCTION-SAFETY-AUDIT.MD) — production risk review and validation criteria.
 - [AGENTS.md](Documentation/AGENTS.md) — project rules and verification boundaries.
 
-Run the isolated offline checks documented in Operations on the Windows development machine. Keep changes focused and retain .NET 8. Build locally before deployment; production runtime validation belongs to the authorized operator.
+Run the isolated offline checks documented in Operations on the Windows development machine. Keep the test sources in Git; they are excluded from the application's default build/publish content and are not required on IIS. The operator reported a successful build and 26/26 passing checks for PR #19 on November 30, 2026; the Windows-only annotation cleanup still needs a rerun. Keep changes focused and retain .NET 8. Build locally before deployment; production runtime validation belongs to the authorized operator.
