@@ -7,6 +7,17 @@ internal static class CollectionFailure
 {
     // Never include arbitrary exception messages, paths, arguments, or raw
     // child output. Type and numeric codes are enough to identify the failure.
+    internal static uint GetCode(Exception ex) => ex switch
+    {
+        ManagementException management => unchecked((uint)(int)management.ErrorCode),
+        Win32Exception { NativeErrorCode: > 0 and <= 65535 } win32 =>
+            0x80070000u | (uint)win32.NativeErrorCode,
+        _ => unchecked((uint)ex.HResult)
+    };
+
+    internal static bool IsCredentialRejection(uint? code) =>
+        code is 0x8007052Eu or 0x80070775u;
+
     public static string Describe(Exception ex)
     {
         if (ex is CollectorProcessException collectorFailure)
@@ -15,9 +26,7 @@ internal static class CollectionFailure
             return collectorFailure.Message;
         }
 
-        uint code = ex is ManagementException managementException
-            ? unchecked((uint)(int)managementException.ErrorCode)
-            : unchecked((uint)ex.HResult);
+        uint code = GetCode(ex);
 
         var native = ex is Win32Exception win32
             ? $", Win32 error {win32.NativeErrorCode}"
@@ -25,6 +34,7 @@ internal static class CollectionFailure
 
         var hint = code switch
         {
+            0x80070775 => "Account locked out.",
             0x8007052E => "Invalid username or password.",
             0x80070005 => "Access denied. Check permissions for this stage.",
             0x80041003 => "WMI access denied. Check WMI/DCOM permissions.",

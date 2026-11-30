@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.NetworkInformation;
 using ServerMonitoringWeb.Models;
@@ -8,6 +9,21 @@ public sealed class ServerCollector(
     MonitoringOptions options,
     ILogger<ServerCollector> logger)
 {
+    private readonly ConcurrentDictionary<string, RetryState> _retry =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private sealed record RetryState(string Revision, DateTimeOffset UntilUtc, string Warning);
+
+    // Only the metrics loop owns pruning, between completed batches.
+    internal void PruneRetries(IEnumerable<ServerDefinition> enabledServers)
+    {
+        var ids = enabledServers.Select(server => server.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var id in _retry.Keys)
+            if (!ids.Contains(id))
+                _retry.TryRemove(id, out _);
+    }
+
     public async Task<ServerSnapshot> PingAsync(
         ServerDefinition server,
         CancellationToken cancellationToken)
@@ -83,7 +99,16 @@ public sealed class ServerCollector(
         if (string.IsNullOrWhiteSpace(server.Username) ||
             string.IsNullOrEmpty(server.Password))
         {
+            _retry.TryRemove(server.Id, out _);
             return snapshot;
+        }
+
+        var revision = snapshot.ConfigurationRevision;
+        if (_retry.TryGetValue(server.Id, out var previous))
+        {
+            if (previous.Revision == revision && DateTimeOffset.UtcNow < previous.UntilUtc)
+                return snapshot with { CollectionWarning = previous.Warning };
+            _retry.TryRemove(server.Id, out _);
         }
 
         // Prefer the IP address that successfully answered ping.
@@ -122,16 +147,27 @@ public sealed class ServerCollector(
                             : null
                 };
 
+                if (CollectionFailure.IsCredentialRejection(metrics.ConnectionFailureCode))
+                {
+                    // Explicit rejection is different from permission denied.
+                    // Do not try another IP or retry unchanged credentials automatically.
+                    var warning = "WMI suspended after explicit credential rejection or account lockout. Verify credentials; update inventory or restart only after approval.";
+                    snapshot = snapshot with { CollectionWarning = warning };
+                    _retry[server.Id] = new(revision, DateTimeOffset.MaxValue, warning);
+                    break;
+                }
+
                 // A partial result is still useful.
                 // Stop trying additional addresses once any
                 // usable metric has been collected.
                 var hasMetrics =
-                    metrics.CpuPercent is not null ||
-                    metrics.RamPercent is not null ||
-                    metrics.Disks.Any(disk => disk.UsedPercent is not null);
+                    metrics.CpuPercent is >= 0 and <= 100 ||
+                    metrics.RamPercent is >= 0 and <= 100 ||
+                    metrics.Disks.Any(disk => disk.UsedPercent is >= 0 and <= 100);
 
                 if (hasMetrics)
                 {
+                    snapshot = snapshot with { LastMetricsUtc = DateTimeOffset.UtcNow };
                     break;
                 }
             }
@@ -148,6 +184,17 @@ public sealed class ServerCollector(
                         CollectionFailure.Describe(ex)
                 };
             }
+        }
+
+        if (snapshot.LastMetricsUtc is null && !_retry.ContainsKey(server.Id))
+        {
+            // A short cooldown after a completely unsuccessful batch of attempts.
+            // Permission denial, timeout and unavailable providers are not treated
+            // as proof that the password is invalid.
+            var reason = snapshot.CollectionWarning ?? "No usable resource metrics returned.";
+            var cooldown = TimeSpan.FromSeconds(Math.Max(30, options.DetailsIntervalSeconds));
+            snapshot = snapshot with { CollectionWarning = reason };
+            _retry[server.Id] = new(revision, DateTimeOffset.UtcNow.Add(cooldown), reason);
         }
 
         if (snapshot.CollectionWarning is { } warning)

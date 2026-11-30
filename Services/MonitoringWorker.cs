@@ -123,6 +123,9 @@ public sealed class MonitoringWorker(
             inventory.Servers
                 .Where(server => server.Enabled);
 
+        if (collectDetails)
+            collector.PruneRetries(enabledServers);
+
         await Parallel.ForEachAsync(
             enabledServers,
             new ParallelOptions

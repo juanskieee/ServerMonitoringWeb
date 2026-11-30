@@ -39,6 +39,10 @@ public sealed record ServerSnapshot
     // Timestamp of the most recent ping check.
     public DateTimeOffset? LastPingUtc { get; init; }
 
+    // Last successful collection of at least one usable resource metric.
+    // Older JSON files omit this nullable field.
+    public DateTimeOffset? LastMetricsUtc { get; init; }
+
     // Current pair of ping checks, newest first; resets before the next pair.
     public PingLogEntry[] PingLog { get; init; } = [];
 

@@ -144,6 +144,7 @@ public sealed class ResultStore(DataPaths paths)
                 IsOnline = current.IsOnline,
                 ResponseTimeMs = current.ResponseTimeMs,
                 LastPingUtc = current.LastPingUtc,
+                LastMetricsUtc = details.LastMetricsUtc ?? current.LastMetricsUtc,
                 PingLog = current.PingLog
             },
             cancellationToken);
