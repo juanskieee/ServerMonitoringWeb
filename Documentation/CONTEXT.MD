@@ -1,6 +1,6 @@
 # Project Context
 
-Updated: November 26, 2026 (Asia/Taipei).
+Updated: November 30, 2026 (Asia/Taipei).
 
 See `AGENTS.md` for development rules and `OPERATIONS.MD` for setup and troubleshooting. This document describes the current implementation and serves as the primary technical reference.
 
@@ -110,11 +110,12 @@ Default structure:
 
 # Production Safety and Known Limits
 
-- The source/configuration audit is recorded in `PRODUCTION-SAFETY-AUDIT.MD`.
-  Its per-collection CSV write rates and old CSV schema predate outage-only history.
-  It made no application/configuration changes and ran no application, collector,
-  intranet checks, IIS validation, or new build. External documentation requests failed; installed
-  Microsoft reference XML supplied limited API verification.
+- The updated source/configuration audit in `PRODUCTION-SAFETY-AUDIT.MD`
+  reviews the restored application after PR #15, current ten-second details cadence,
+  three-second dashboard refresh, outage-only history and daily retention. It makes
+  no application/configuration changes; no new build, production tests or resource
+  measurements were performed. The current production inventory and effective
+  deployment controls are not available for verification.
 - Ping and details use separate awaited batches, each with concurrency four under
   current settings. Slow cycles reduce cadence rather than queue unlimited batches.
 - Child deadlines normally contain WMI hangs while the parent is healthy. Cleanup
