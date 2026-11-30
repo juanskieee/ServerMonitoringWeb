@@ -121,6 +121,27 @@ Check(LocalCpu.CalculatePercent((0, 0, 0), (80, 70, 40)) is null,
 Check(LocalCpu.CalculatePercent((10, 20, 30), (10, 20, 30)) is null,
     "local CPU rejects zero elapsed processor time");
 
+// Synthetic pilot messages only; never start an agent or contact a server.
+var agentNow = DateTimeOffset.UtcNow;
+var agentToken = new string('a', 64);
+var agentServer = new ServerDefinition { Id = "pilot", Name = "Pilot", Enabled = true, UseAgent = true };
+var inbox = new AgentInbox("pilot", agentToken);
+var report = new AgentReport(agentNow, 25, 50, [new DiskMetrics { Name = "C:", SizeGb = 100, FreeGb = 50 }]);
+Check(!new AgentInbox(null, null).Configured, "agent receiver disabled by default");
+Check(inbox.Authenticate("Bearer " + agentToken) && !inbox.Authenticate("Bearer " + new string('b', 64)), "agent token verification");
+Check(!inbox.TryAccept(agentServer with { UseAgent = false }, report, agentNow), "WMI entries reject agent reports");
+Check(!inbox.TryAccept(agentServer with { Id = "other" }, report, agentNow), "token restricted to pilot entry");
+Check(!inbox.TryAccept(agentServer with { Enabled = false }, report, agentNow), "disabled entry rejects reports");
+Check(!AgentInbox.IsValid(report with { CpuPercent = 101 }, agentNow), "agent invalid CPU rejected");
+Check(!AgentInbox.IsValid(report with { SampleUtc = agentNow.AddMinutes(-1) }, agentNow), "agent stale sample rejected");
+Check(!AgentInbox.IsValid(report with { Disks = [new DiskMetrics { Name = "C:", SizeGb = 1, FreeGb = 2 }] }, agentNow), "invalid disk rejected");
+Check(inbox.TryAccept(agentServer, report, agentNow), "valid pilot report accepted");
+Check(!inbox.TryAccept(agentServer, report, agentNow.AddSeconds(10)), "agent replay rejected");
+Check(!inbox.TryAccept(agentServer, report with { SampleUtc = agentNow.AddSeconds(1) }, agentNow.AddSeconds(1)), "agent rapid repeat rejected");
+Check(inbox.Read(agentServer, "192.0.2.10", agentNow).CpuPercent == 25, "agent readings available to worker");
+Check(inbox.Read(agentServer, "192.0.2.10", agentNow.AddSeconds(36)).CpuPercent is null, "expired readings not reused");
+Check(inbox.Read(agentServer with { Name = "Changed" }, "192.0.2.10", agentNow).CpuPercent is null, "agent report bound to inventory revision");
+
 var valid = await CollectorProcess.RunAsync(Fixture("valid"), "{}", TimeSpan.FromSeconds(10), default);
 Check(valid.ExitCode == 0 && CollectorProcess.ParseMetrics(valid.Output).CpuPercent == 42, "valid child JSON");
 var withStderr = await CollectorProcess.RunAsync(Fixture("stderr"), "{}", TimeSpan.FromSeconds(10), default);

@@ -798,3 +798,63 @@ The application does not modify target systems.
 The current editing session uses a hotspot and cannot validate intranet connectivity.
 
 Runtime network and IIS verification remains the responsibility of the user.
+
+
+---
+
+# Server 1 local agent pilot (opt-in, approval required)
+
+Do not deploy until the owner approves the new service and authenticated HTTPS
+path. Preserve existing inventory, data directory and IIS settings. No changes to
+other servers. Never reuse a Windows password as the agent token.
+
+## Development-only validation and publish
+
+```powershell
+dotnet build .\ServerMonitoringWeb.sln
+dotnet run --project .\Tests\OfflineChecks\OfflineChecks.csproj
+dotnet publish .\Agent\ServerMonitoringAgent.csproj -c Release -r win-x64 --self-contained false -o .\artifacts\ServerMonitoringAgent
+```
+
+The separate agent requires a supported x64 .NET 8 runtime on the target; verify
+OS/runtime compatibility privately. Do not publish the agent into the IIS site.
+These build/test commands do not contact monitored targets. Restore may need NuGet.
+
+## Approved configuration and installation
+
+1. Confirm trusted HTTPS to the actual central app, including its virtual path if
+   applicable, and that IIS permits the agent's authenticated POST. Do not disable TLS
+   verification or broaden site-wide access. If the app is HTTP-only, stop here;
+   ask the administrator to provide approved HTTPS and endpoint authorization.
+2. Generate a unique cryptographically random 32-byte token using approved secret
+   tooling (64 hex characters), distribute privately, and configure central settings
+   `AgentPilot:ServerId` = `srv01` and `AgentPilot:Token` = that token via approved
+   protected deployment configuration. Never commit it or place it in wwwroot.
+3. Copy only the agent publish output into a dedicated administrator-owned directory
+   on Server 1. Place a protected `agentsettings.json` beside the executable:
+   `{"Agent":{"Endpoint":"https://monitor.example.invalid/api/agent/metrics","Token":"REPLACE_PRIVATELY"}}`.
+   Substitute the actual approved endpoint including app path and token. Restrict
+   read access to admins and the approved service identity; no Windows passwords.
+4. Under the approved application deployment process, set only srv01's `UseAgent`
+   to true in the deployed inventory and activate the new central settings. This
+   resets its snapshot revision; ping resumes normally and remote WMI for that entry
+   stops. Other entries omit UseAgent and retain WMI. Do not modify their passwords.
+5. Have the authorized Windows administrator register only the new
+   ServerMonitoringAgent Windows Service with the published EXE as its binary,
+   automatic startup and a dedicated least-privileged service identity. Do not
+   use LocalSystem or a shared administrator account. Grant only required directory
+   read/execute and approved logon-as-service rights. Confirm file ACLs and certificate
+   trust for that identity before starting. No broad ACL, policy or firewall changes.
+6. Start the approved pilot service and observe the existing dashboard after normal
+   metrics cycles. CPU/RAM/disk should show real local readings; central ping and
+   outage history remain independent. A stopped/expired agent results in unavailable
+   metrics after 35s, not a fabricated offline ping. Verify the other servers remain
+   unaffected. Inspect the new service's own logs privately; never log the token.
+
+## Rollback
+
+Stop only the new agent service, set srv01 UseAgent false (or remove the property),
+and remove the pilot token/server ID from protected central configuration using
+the approved deployment procedure. The original WMI path resumes on the next
+metrics cycle; its pre-existing remote access issue may remain. Revoke the token
+and remove the service/files only with approval. No IIS reset or shared service changes.

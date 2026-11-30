@@ -8,6 +8,7 @@ public sealed class MonitoringWorker(
     MonitoringOptions options,
     ResultStore store,
     ServerCollector collector,
+    AgentInbox agentInbox,
     ILogger<MonitoringWorker> logger)
     : BackgroundService
 {
@@ -225,8 +226,10 @@ public sealed class MonitoringWorker(
                         var currentSnapshot = store.ReadLatest([server])[0];
 
                         stage = "Metrics collection";
-                        var metrics = await collector.CollectMetricsAsync(
-                            server, currentSnapshot.IpAddress, cancellation);
+                        var metrics = server.UseAgent
+                            ? agentInbox.Read(server, currentSnapshot.IpAddress, DateTimeOffset.UtcNow)
+                            : await collector.CollectMetricsAsync(
+                                server, currentSnapshot.IpAddress, cancellation);
 
                         // Only current collector/retry warnings, never raw saved warnings.
                         SetDiagnostic(loop, server.Id, "collection", "warn", metrics.CollectionWarning);
