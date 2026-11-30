@@ -1,43 +1,6 @@
 @model IndexModel
 
-<div data-card-response>
-    <div data-notices>
-        @if (!Model.Configuration.IsValid)
-        {
-            <section class="notice notice-error" aria-labelledby="configuration-heading">
-                <h2 id="configuration-heading">Check server configuration</h2>
-                <ul>
-                    @foreach (var error in Model.Configuration.Errors)
-                    {
-                        <li>@error</li>
-                    }
-                </ul>
-            </section>
-        }
-
-        @if (Model.StartupWarning is { } startupWarning)
-        {
-            <section class="notice notice-error" aria-label="Monitoring worker startup">
-                <p>@startupWarning</p>
-            </section>
-        }
-
-        @if (Model.FreshnessWarning is { } freshnessWarning)
-        {
-            <section class="notice" aria-label="Monitoring data freshness">
-                <p>@freshnessWarning</p>
-            </section>
-        }
-
-        @if (Model.StorageError is { } storageError)
-        {
-            <section class="notice notice-error"
-                     aria-label="Monitoring results unavailable">
-                <p>@storageError</p>
-            </section>
-        }
-    </div>
-
+<div data-card-response data-diagnostics="@System.Text.Json.JsonSerializer.Serialize(Model.Diagnostics)">
     <section class="server-grid" aria-label="Servers">
         @foreach (var card in Model.Cards)
         {

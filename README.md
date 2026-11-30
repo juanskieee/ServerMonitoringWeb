@@ -86,7 +86,7 @@ IIS hosts the worker and dashboard together; keep exactly one monitoring instanc
 | Read/save results (storage) failed: access denied | Inspect effective data access; this does not establish a target connectivity failure |
 | Metrics collection / collector warning | Use the stage and safe HRESULT/native code to distinguish launch, timeout, protocol and WMI failures |
 | WMI access denied / metrics unavailable | Verify authorized WMI credentials and process/target permissions |
-| Dashboard refreshes but data does not advance | Check startup/freshness notices, worker logs and saved timestamps; HTTP refresh is not monitoring health |
+| Dashboard refreshes but data does not advance | Open F12 > Console for startup/freshness/refresh diagnostics, check worker logs and saved timestamps; HTTP refresh is not monitoring health |
 | WMI suspended | Explicit credential rejection/lockout; verify and correct approved inventory, not repeated retries |
 | Locked DLL or EXE during publish | Use approved maintenance; do not force a copy or kill shared IIS processes |
 
@@ -113,4 +113,4 @@ Read the [Production Safety Audit](Documentation/PRODUCTION-SAFETY-AUDIT.MD) bef
 - [PRODUCTION-SAFETY-AUDIT.MD](Documentation/PRODUCTION-SAFETY-AUDIT.MD) — production risk review and validation criteria.
 - [AGENTS.md](Documentation/AGENTS.md) — project rules and verification boundaries.
 
-Run the isolated offline checks documented in Operations on the Windows development machine. Keep the test sources in Git; they are excluded from the application's default build/publish content and are not required on IIS. The operator reported a successful build and 26/26 passing checks for PR #19 on November 30, 2026; the Windows-only annotation cleanup still needs a rerun. Keep changes focused and retain .NET 8. Build locally before deployment; production runtime validation belongs to the authorized operator.
+Run the isolated offline checks documented in Operations on the Windows development machine. Keep the test sources in Git; they are excluded from the application's default build/publish content and are not required on IIS. The operator reported a 2.4-second build and 26/26 passing checks without warnings for PR #20 on November 30, 2026. The subsequent browser-console diagnostic change requires its own build and browser verification. Keep changes focused and retain .NET 8. Build locally before deployment; production runtime validation belongs to the authorized operator.

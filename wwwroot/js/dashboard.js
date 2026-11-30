@@ -17,8 +17,7 @@
   };
 
   const dashboardContent = document.getElementById("dashboard-content");
-  const refreshStatus = document.getElementById("refresh-state");
-  if (!dashboardContent || !refreshStatus) {
+  if (!dashboardContent) {
     return;
   }
 
@@ -30,6 +29,8 @@
   let isRefreshing = false;
   let refreshTimerId;
   let isStartingWarningSound = false;
+  let currentDiagnostics = new Map();
+  let refreshFailure = null;
 
   function getUsageState(percent) {
     if (!Number.isFinite(percent)) {
@@ -104,6 +105,7 @@
     const resizeObserver = new ResizeObserver(updateDonutGuides);
     resizeObserver.observe(dashboardContent);
 
+    logDiagnostics(dashboardContent.querySelector("[data-card-response]"));
     updateDonutGuides();
     animateInitialRings(dashboardContent);
     dashboardContent
@@ -239,12 +241,26 @@
     }
   }
 
-  function updateNotices(currentResponse, incomingResponse) {
-    const currentNotices = currentResponse.querySelector("[data-notices]");
-    const incomingNotices = incomingResponse.querySelector("[data-notices]");
-    if (currentNotices.innerHTML !== incomingNotices.innerHTML) {
-      currentNotices.innerHTML = incomingNotices.innerHTML;
+  // Log first occurrence, changed details and recovery; never flood the
+  // developer console with identical messages on every refresh.
+  function logDiagnostics(response) {
+    const diagnostics = JSON.parse(response?.dataset.diagnostics ?? "[]");
+    const next = new Map();
+    for (const diagnostic of diagnostics) {
+      const { Category: category, Level: level, Message: message } = diagnostic;
+      const signature = JSON.stringify([level, message]);
+      next.set(category, signature);
+      if (currentDiagnostics.get(category) !== signature) {
+        const log = level === "error" ? console.error : console.warn;
+        log.call(console, "[Server monitor] " + category + ":", message);
+      }
     }
+    for (const category of currentDiagnostics.keys()) {
+      if (!next.has(category)) {
+        console.info("[Server monitor] " + category + ": diagnostic cleared.");
+      }
+    }
+    currentDiagnostics = next;
   }
 
   function updateServerCards(currentResponse, incomingResponse) {
@@ -357,7 +373,8 @@
 
   function updateDashboard(incomingResponse) {
     const currentResponse = dashboardContent.querySelector("[data-card-response]");
-    updateNotices(currentResponse, incomingResponse);
+    logDiagnostics(incomingResponse);
+    currentResponse.dataset.diagnostics = incomingResponse.dataset.diagnostics;
     updateServerCards(currentResponse, incomingResponse);
     startPingLogCycles(dashboardContent);
     updateDonutGuides();
@@ -367,7 +384,8 @@
   function parseDashboardResponse(responseHtml) {
     const responseDocument = new DOMParser().parseFromString(responseHtml, "text/html");
     const incomingResponse = responseDocument.querySelector("[data-card-response]");
-    if (!incomingResponse || !incomingResponse.querySelector(".server-grid")) {
+    if (!incomingResponse || !incomingResponse.hasAttribute("data-diagnostics") ||
+        !incomingResponse.querySelector(".server-grid")) {
       throw new Error("Unexpected response");
     }
 
@@ -380,25 +398,32 @@
       signal: abortSignal,
       headers: { Accept: "text/html" },
     });
-    if (!response.ok || response.redirected) {
-      throw new Error("Refresh unavailable");
+    if (response.redirected) {
+      throw new Error("Refresh redirected; check session or hosting configuration.");
+    }
+    if (!response.ok) {
+      throw new Error("Refresh returned HTTP " + response.status + ".");
     }
 
     const responseHtml = await response.text();
     return parseDashboardResponse(responseHtml);
   }
 
-  function showRefreshError() {
-    const failureMessage = "Could not refresh. Retrying...";
-    if (refreshStatus.textContent !== failureMessage) {
-      refreshStatus.textContent = failureMessage;
+  function logRefreshError(error, timedOut) {
+    const message = timedOut
+      ? "Refresh exceeded " + REFRESH_TIMEOUT_MS + " ms."
+      : error instanceof Error ? error.name + ": " + error.message : "Refresh failed.";
+    if (refreshFailure !== message) {
+      console.error("[Server monitor] Dashboard refresh:", message, "Retrying...");
+      refreshFailure = message;
     }
-    refreshStatus.hidden = false;
   }
 
   function clearRefreshError() {
-    refreshStatus.hidden = true;
-    refreshStatus.textContent = "";
+    if (refreshFailure !== null) {
+      console.info("[Server monitor] Dashboard refresh recovered.");
+      refreshFailure = null;
+    }
   }
 
   async function refreshDashboard() {
@@ -421,8 +446,8 @@
       const incomingResponse = await fetchDashboardResponse(requestController.signal);
       updateDashboard(incomingResponse);
       clearRefreshError();
-    } catch {
-      showRefreshError();
+    } catch (error) {
+      logRefreshError(error, requestController.signal.aborted);
     } finally {
       clearTimeout(requestTimeoutId);
       dashboardContent.removeAttribute("aria-busy");
@@ -438,6 +463,6 @@
     }
   }
 
-    initializeDashboard();
+  initializeDashboard();
 })();
 
