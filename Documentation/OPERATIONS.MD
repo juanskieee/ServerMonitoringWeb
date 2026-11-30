@@ -39,7 +39,41 @@ Grant the application identity:
 - Read access to inventory files
 - Write access to the configured data directory
 
-Run only one application instance per data root.
+Run only one application instance per data root. An upgraded worker acquires an
+exclusive collector.lock handle. Never delete the file while monitoring; a
+remaining file does not mean a worker owns the handle. The pool requires Modify
+access to the data root (including the lock), not write access to the entire site.
+If the dashboard reports lease contention, verify another collector is not
+running. The worker retries storage/lease initialization every 15 seconds; a
+corrupt results file is preserved for approved recovery from backup.
+
+### Deployment checklist (operator-owned)
+
+- Confirm the approved destination, Release profile and deletion disabled; keep
+  the existing publish workflow. Back up current inventory, appsettings and Logs
+  before any copy. Verify that publishing will not overwrite newer runtime data.
+- Use application-specific approved maintenance for locked binaries; never kill
+  shared IIS processes, reset IIS, or purge the production site.
+- Verify one monitoring host, dedicated pool identity, read/execute application
+  access, read inventory access, Modify data access, and approved WMI permissions.
+- Verify IIS/network authentication and TLS, protected inventory/artifacts/backups,
+  and repository access under company policy. No automatic ACL or IIS changes.
+- Observe saved ping/metrics timestamps and dashboard notices after deployment;
+  do not inject failures or launch another collector against production.
+
+### Offline regression checks
+
+Run only on the Windows development machine, from the repository root:
+
+```powershell
+dotnet build .\ServerMonitoringWeb.sln
+dotnet run --project .\Tests\OfflineChecks\OfflineChecks.csproj
+```
+
+The checks use synthetic local child processes, documentation-only addresses,
+and an isolated temporary directory. They do not start the monitoring host or
+contact production targets. A nonzero exit indicates a failure; do not deploy
+until resolved.
 
 ## Reading monitoring diagnostics
 
@@ -54,15 +88,18 @@ probe from storage and child-process failures:
 | Metrics collection / WMI connection, CPU, RAM, Disks | WMI authorization, provider/query errors or partial metrics |
 | Collector start / launch configuration | Application binaries, execution permissions, hosting configuration |
 | Collector stdin / pipe setup / output read / JSON / exit / stderr | Child process protocol, launch result and exit code; raw output is withheld |
-| Collector timeout / cleanup | Existing child deadline or termination/drain failure; no cleanup behavior changed |
+| Collector timeout / cleanup | Per-address deadline, protocol size limit, or bounded cleanup failure; if launches are suspended, confirm child exit before approved restart |
 | Read latest results / Save ping results / Save metrics results (storage) | Result file access, locks, valid JSON and disk space; not evidence of target failure |
 | History retention (storage) | History directory access and file deletion errors |
 
 Exception type, HRESULT and native Win32 code (if available) are safe diagnostic
 fields; server IDs and even sanitized operational logs remain internal. Do not
 post raw logs, inventory values, child output or production paths publicly.
-Expected host cancellation is not logged as a failed collection. No new retries,
-timeouts or settings are introduced.
+Expected host cancellation is not logged as a failed collection. The configured
+collection intervals and per-address WMI deadline are unchanged. Child cleanup
+has a separate five-second wait/drain budget. Synchronous process start/kill may
+exceed it; an unconfirmed child exit suspends further launches for this host.
+Investigate privately and confirm no surviving child before an approved restart.
 
 ## Data Storage
 
@@ -316,7 +353,7 @@ Current repository configuration:
 | PingIntervalSeconds | 1 | Ping cycle interval |
 | DetailsIntervalSeconds | 10 | Metrics collection interval |
 | PingTimeoutMilliseconds | 1000 | Maximum wait per ping |
-| MetricsTimeoutSeconds | 20 | Maximum WMI child-process lifetime |
+| MetricsTimeoutSeconds | 20 | Per-address child protocol/exit deadline; separate cleanup budget |
 | MaxConcurrentChecks | 4 | Maximum concurrent checks |
 | HistoryRetentionDays | 7 | Outage/legacy CSV retention, including today (UTC) |
 
@@ -357,7 +394,16 @@ The former:
 StaleAfterSeconds
 ```
 
-setting has been removed.
+setting remains removed. Freshness thresholds are derived from the current batch
+size, address count, concurrency and timeouts; a shared notice does not change
+connectivity state or generate outage events.
+
+Confirmed invalid credentials/account lockout suspend WMI for the unchanged
+inventory entry. Correct the approved inventory configuration; disabling/removing
+the entry or restarting clears in-memory suspension. Do not restart merely to
+retry known invalid credentials. Other unsuccessful WMI batches wait at least
+30 seconds or the configured details interval, whichever is longer. Ping is
+unaffected. Shared accounts still require administrator-managed lockout policy.
 
 ---
 
@@ -545,7 +591,7 @@ Additional notes:
 
 - Metrics failures do not affect connectivity.
 - Metrics failures do not trigger audio.
-- Collection-warning and stale-metrics notes are hidden.
+- Raw collection warnings remain hidden on cards. Shared notices flag stale/unknown-age or unavailable readings and worker startup issues.
 - Failures remain available in logs.
 
 ---

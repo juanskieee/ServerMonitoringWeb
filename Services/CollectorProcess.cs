@@ -22,13 +22,19 @@ internal static class CollectorProcess
         CancellationToken cancellationToken)
     {
         var serverJson = JsonSerializer.Serialize(server);
-        var (exitCode, output) = await RunAsync(
-            CreateStartInfo(["--collect-once", ipAddress]),
-            serverJson, timeout, cancellationToken);
+        ProcessStartInfo startInfo;
+        try { startInfo = CreateStartInfo(["--collect-once", ipAddress]); }
+        catch (Exception ex) { throw new CollectorProcessException("Collector launch configuration", ex); }
+        var (exitCode, output) = await RunAsync(startInfo, serverJson, timeout, cancellationToken);
 
         if (exitCode != 0)
             throw new CollectorProcessException($"Collector exit: nonzero exit code {exitCode}.");
 
+        return ParseMetrics(output);
+    }
+
+    internal static CollectionMetrics ParseMetrics(string output)
+    {
         try
         {
             var metrics = JsonSerializer.Deserialize<CollectionMetrics>(output)

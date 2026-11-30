@@ -24,6 +24,7 @@ public sealed class MonitoringWorker(
             return;
         _startupWarning = null;
 
+        logger.LogInformation("Monitoring storage initialized and exclusive writer lease acquired.");
         logger.LogInformation(
             "Monitoring {Inventory}: ping every {Ping}s, details every {Details}s.",
             paths.Inventory,

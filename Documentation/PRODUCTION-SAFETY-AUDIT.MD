@@ -7,7 +7,7 @@ Source baseline: `3d10301421f309b4c36b3a49abb43eab2ea381db` (merged PR #15).
 
 The current version retains one .NET 8 application, IIS hosting, read-only resource collection, separate ping/details loops and bounded per-loop concurrency. The abandoned desktop browser launcher and heartbeat shutdown have been removed. This addresses an application-controlled shutdown path, not all IIS lifetime, permission or WMI failures. The operator reported normal operation following rollback; that is useful feedback, not an independently verified soak test.
 
-Recommendation #1 follow-up: stage-specific diagnostics were added after the audited baseline. This is a targeted source/documentation update, not a new production audit or a revised safety score. No monitoring behavior or deployment settings changed; build and runtime verification are pending.
+Issue #17 follow-up: targeted reliability changes after the audited baseline add stage-specific diagnostics, connection rejection suspension/cooldown, IP-based locality, freshness notices, bounded child protocol/cleanup waits, exclusive writer ownership and storage startup retry. The original load tables remain nominal successful-cycle estimates. The source changes are not a new production audit or a revised safety score. No deployment settings changed; build, offline regression checks and runtime verification are pending.
 
 ## Scope and evidence limits
 
@@ -42,14 +42,14 @@ Source: [appsettings.json](../appsettings.json), [MonitoringWorker.cs](../Servic
 
 | Priority | Finding and production consequence | Evidence |
 | --- | --- | --- |
-| High | Repeated WMI authentication failures have no cooldown or stop condition. Alternate addresses and subsequent cycles can cause account lockout and security-log pressure. | ServerCollector.CollectMetricsAsync; WmiCollector.Collect |
-| High | Old saved Online/resource readings can appear current when collection or persistence stops. LastPingUtc exists, but no freshness policy, metrics timestamp or independent worker-health signal is enforced. Successful HTTP refresh does not prove monitoring works. | ServerSnapshot; ResultStore.ReadLatest; IndexModel/ServerCard |
+| High | Explicit connection credential rejection/lockout suspends the affected entry; other unsuccessful batches cool down. Shared accounts, restarts and unclassified errors still pose lockout risk. | ServerCollector.CollectMetricsAsync; WmiCollector.Collect |
+| High | Shared freshness/unavailable notices now use LastPingUtc and nullable LastMetricsUtc with batch-aware thresholds. Status is intentionally unchanged; successful HTTP refresh is not proof of collection health. | ServerSnapshot; ResultStore.ReadLatest; IndexModel/ServerCard |
 | High, deployment-dependent | No application-enforced authentication policy or HTTPS redirect. Production HSTS alone is not access control or a TLS configuration. Inventory contains plaintext credentials and is copied into build/publish output. | Program.ConfigurePipeline; project file; ServerDefinition |
 | High, deployment-dependent | The current folder profile targets a network share, with deletion disabled. It may still overwrite inventory/configuration or tracked results, and copying locked running binaries may yield inconsistent deployment. The repository is public and contains tracked historical Logs and legacy configuration. | FolderProfile.pubxml; project file; Git tree |
-| Medium | One writer per data root is not enforced across processes. IIS overlap or a manual EXE can race on the shared temporary file, lose updates and multiply polling. | ResultStore.UpdateAsync; OPERATIONS.MD |
-| Medium | Worker storage initialization can fail at startup. Stage-specific diagnostics now distinguish collection from storage failures, but malformed latest.json still blocks updates; no automatic recovery is present. | MonitoringWorker.ExecuteAsync/RunServerChecksAsync; ResultStore.ReadAll |
-| Medium | Child cleanup can exceed its deadline: kill may throw, waits/drains have no timeout, child output has no size limit, and parent death has no application-level ownership guarantee. | CollectorProcess.RunAsync |
-| Medium | Local WMI is identified by ComputerName matching the host, not the selected IP. Missing/mismatched metadata can send explicit credentials to a local target; a matching name can also select local WMI despite a remote address. Scope.Connect is called twice; no claim of two transport sessions follows from that alone. | WmiCollector.Collect |
+| Medium | An exclusive file handle guards upgraded writers sharing a data root. Old binaries or different roots can still duplicate polling. | ResultStore.UpdateAsync; OPERATIONS.MD |
+| Medium | Worker retries storage initialization and lease acquisition every 15 seconds with a dashboard notice. Malformed latest.json still blocks updates; approved recovery is required, not automatic reset. | MonitoringWorker.ExecuteAsync/RunServerChecksAsync; ResultStore.ReadAll |
+| Medium | Protocol reads and cleanup waits are bounded; unconfirmed child exit suspends further launches. Synchronous start/kill and parent death remain outside an absolute lifetime guarantee. | CollectorProcess.RunAsync |
+| Medium | Local WMI now uses selected normalized IP and loopback/interface matches; one Connect call. NAT/virtualized topology and effective authorization remain deployment concerns. | WmiCollector.Collect |
 | Medium | Whole-file rewrites per result serialize storage operations and scale poorly. Removed IDs are retained. History and snapshot updates are not transactional. | ResultStore.UpdateAsync/AppendHistoryAsync |
 
 ## Monitoring host impact
@@ -57,7 +57,7 @@ Source: [appsettings.json](../appsettings.json), [MonitoringWorker.cs](../Servic
 | Resource | Expected behavior and limits |
 | --- | --- |
 | CPU | Event-driven waits, but continuous inventory reads, JSON serialization, child startup and antivirus scanning create recurring work even with no browser. No CPU quota or measured peak. |
-| Memory | Normal active WMI children are limited to four per instance. Per-request rendering and full snapshot serialization allocate transient data. Unbounded retained IDs and uncapped result/child output sizes can grow memory requirements. |
+| Memory | Normal active WMI children are limited to four per instance. Per-request rendering and full snapshot serialization allocate transient data. Unbounded retained IDs and uncapped saved result size can grow memory requirements; child output is capped. |
 | Handles/processes | Ping, streams, process wrappers, timers and WMI query objects are disposed on normal paths. Exceptional cleanup and parent death may leave surviving children or held resources. |
 | Threads/tasks | Two awaited loops, bounded server batches and a single refresh chain; no ordinary unbounded scheduled-task pattern identified. Ping fan-out is per address, not strictly four packets at a time. |
 | Disk | Frequent snapshot replacements and conditional history writes. Contention on the shared semaphore can slow both loops. Actual I/O, endurance, log volume and latency are unmeasured. |
@@ -79,7 +79,7 @@ A hypothetical IPv4 request/reply pair with 32-byte payloads is 120 IP-layer byt
 
 ## WMI collection and target load
 
-The read-only query set is CPU formatted performance counters (with processor fallback), visible/free physical memory, and fixed logical disk capacity/free space. No target files are scanned, services restarted or remote commands executed by these query paths. Remote connections use inventory credentials, Impersonate and PacketPrivacy; local connections use process identity based on ComputerName. The duplicate Connect calls in the restored implementation are redundant at source level.
+The read-only query set is CPU formatted performance counters (with processor fallback), visible/free physical memory, and fixed logical disk capacity/free space. No target files are scanned, services restarted or remote commands executed by these query paths. Remote connections use inventory credentials, Impersonate and PacketPrivacy; local connections use process identity based on selected normalized IP. One Connect call is made.
 
 At the current ten-second cadence, one credentialed server with one successful first-address attempt per cycle has the following nominal load:
 
@@ -89,15 +89,15 @@ At the current ten-second cadence, one credentialed server with one successful f
 | Three normal WMI queries | 18 | 1,080 | 25,920 |
 | Four queries with CPU fallback | 24 | 1,440 | 34,560 |
 
-At 100 credentialed servers, the nominal aggregate is 30–40 queries/s if the host actually sustains that cadence. Exact RPC session/authentication counts and bytes are unknown. For a two-address entry with fast failures on both addresses, up to 12 attempted children/minute or 17,280/day are possible at nominal cadence. This is not a count of Windows security events; multiple calls and transport behavior can vary.
+At 100 credentialed servers, the nominal aggregate is 30–40 queries/s if the host actually sustains that cadence. Exact RPC session/authentication counts and bytes are unknown. Without cooldown, a two-address entry with fast failures on both addresses would nominally attempt 12 children/minute or 17,280/day. The new per-entry cooldown and explicit rejection suspension reduce that failure load. This is not a count of Windows security events; multiple calls and transport behavior can vary.
 
 Expected normal target impact is low for narrow queries on healthy providers, not zero. Repeated failed authentication, provider problems and duplicate monitors can increase target work or affect accounts shared with other applications. Local child termination does not guarantee remote WMI work stops. Consider a 30-second details cadence (one-third of nominal ten-second attempt/query volume) or 60 seconds for fragile targets, after approval. Keep the current four slots initially; cadence alone does not resolve authentication failures.
 
 ## Child process isolation
 
-- The 20-second linked deadline starts after child launch and covers stdin writing/waiting for exit per address. Two fully timed-out addresses can take about 40 seconds plus cleanup; it is not a total server deadline. The apparent three-second ConnectionOptions timeout should not be relied on as a hard WMI deadline.
-- On timeout/cancellation the parent attempts Kill(entireProcessTree:true). Kill failures are not separately contained; WaitForExitAsync(None) and pipe drains can block indefinitely. No job object or independent child watchdog enforces cleanup after abrupt parent exit.
-- Both pipes are drained concurrently, avoiding ordinary full-pipe blocking; reads are uncapped and surviving descendants may retain handles. Unexpected stderr is treated as failure. The child uses console encoding setters before redirected input; behavior without an attached console remains an IIS-specific risk to validate, not a confirmed failure on this deployment.
+- The 20-second linked deadline is started before launch and covers stdin, exit and normal pipe completion per address. Synchronous launch cannot be interrupted by that token. Two fully timed-out addresses can take about 40 seconds plus cleanup; it is not a total server deadline. The apparent three-second ConnectionOptions timeout should not be relied on as a hard WMI deadline.
+- On timeout/cancellation the parent attempts Kill(entireProcessTree:true). Exit wait and drains share a five-second cleanup budget; unconfirmed child exit suspends further launches. Synchronous kill may exceed the wait budget. No job object or independent child watchdog enforces cleanup after abrupt parent exit.
+- Both pipes are drained concurrently with character limits (256 Ki stdout, 64 Ki stderr). Bounded stderr is discarded; valid successful JSON determines success. Direct UTF-8 redirected streams avoid console code-page changes; actual IIS behavior still requires operator validation.
 - Credentials are supplied via stdin, not the command line, but exist in process memory and dumps. One-shot mode exits after collection; it never registers a second web worker. Keep this isolation separate from the removed browser-launcher logic.
 
 ## File system writes, growth, and interruption safety
@@ -117,7 +117,7 @@ History format: Timestamp,ServerId,ServerName,Event. Only Offline and Recovered 
 
 Retention runs after the first successful ping batch and once per UTC day thereafter, including dates with no events. It retains today and six prior dates by default, including dated legacy CSVs. A failed cleanup pass is retried on the next ping cycle. It is a date limit, not a byte quota. Other logs and malformed/future-dated filenames are not controlled by this policy.
 
-The same-directory temporary-file replacement and delete-sharing readers support normal concurrent reads. No durable flush, cross-process mutex or backup recovery is present. An append failure leaves the old snapshot; a successful append followed by failed replacement can duplicate a history row. Crashes may leave partial CSV data. Invalid JSON blocks further updates; removed IDs persist. Never treat missing observation periods as proof of target downtime.
+The same-directory temporary-file replacement and delete-sharing readers support normal concurrent reads. No durable flush or backup recovery is present. An exclusive file handle protects upgraded writers sharing the same local root. An append failure leaves the old snapshot; a successful append followed by failed replacement can duplicate a history row. Crashes may leave partial CSV data. Invalid JSON blocks further updates; removed IDs persist. Never treat missing observation periods as proof of target downtime.
 
 ## Network, security products, and dashboard traffic
 
@@ -137,9 +137,9 @@ One refresh chain prevents overlapping fetches per tab; a timeout is cleared in 
 | IIS idle/recycle/stop | Worker pauses or stops with host. Configure approved dedicated pool startup/preload and appropriate idle/recycle policy; expect gaps. |
 | Invalid/missing inventory | Validation prevents that cycle; dashboard reports configuration errors. Restore authorized configuration privately. |
 | WMI denied or timeout | Metrics may be missing, partial or stale; repeated attempts remain possible. Review authorized identity and existing logs; do not repeatedly test credentials on production. |
-| Storage denied/locked | Initialization can fail; stage-specific read/save/retention diagnostics distinguish storage errors from probe failures. Inspect effective access and writer ownership. |
+| Storage denied/locked | Initialization retries with a visible notice; stage-specific read/save/retention diagnostics distinguish storage errors from probe failures. Inspect effective access and writer ownership. |
 | Corrupt results | Reads fail; dashboard can show generic storage warning, and saves cannot recover automatically. Preserve evidence and restore approved data during maintenance. |
-| Competing collectors | No cross-process guard; stop only the authorized duplicate through approved procedure. Never start the manual EXE alongside IIS against the same data root. |
+| Competing collectors | Upgraded workers sharing a root contend on the exclusive file handle; stop only the authorized duplicate through approved procedure. Never start the manual EXE alongside IIS against the same data root. |
 | Publish over running binaries | File locks or partial updates possible. Use approved application-specific maintenance, backup and rollback. Never delete the entire deployed directory or reset shared IIS. |
 
 ## Credential and data security
@@ -155,9 +155,9 @@ One refresh chain prevents overlapping fetches per tab; a timeout is cleared in 
 
 | Area | Risk | Reason |
 | --- | --- | --- |
-| Monitoring host | Medium | Process churn, unbounded failure cleanup, JSON contention and IIS lifetime |
+| Monitoring host | Medium | Process churn, residual process-lifetime risks, JSON contention and IIS lifetime |
 | Monitored servers | Low normally / Moderate in failures | Read-only probes; repeated authentication/provider and duplicate-monitor risks |
-| WMI collection | Medium | Frequent new child attempts, no backoff, local-target classification risk |
+| WMI collection | Medium | Frequent new child attempts, residual shared-account and topology risk |
 | Network | Low normally | Small ICMP; unknown RPC/logging overhead and external policies |
 | Disk I/O | Medium | Whole-file rewrite per result; conditional High concern at large fleet sizes |
 | Browser | Low normally | Bounded refresh structure; long-running performance unmeasured |

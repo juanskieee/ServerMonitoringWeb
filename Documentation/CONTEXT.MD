@@ -118,14 +118,25 @@ Default structure:
   deployment controls are not available for verification.
 - Ping and details use separate awaited batches, each with concurrency four under
   current settings. Slow cycles reduce cadence rather than queue unlimited batches.
-- Child deadlines normally contain WMI hangs while the parent is healthy. Cleanup
-  waits have no deadline, kill failures are not separately contained, and children
-  have no application-level kill-on-parent-exit ownership or independent watchdog.
-- WMI authentication failures have no backoff or stop condition; alternate-IP retries
-  can lock accounts and amplify authentication/security logging.
-- Stored ping status has no freshness requirement, metrics have no collection
-  timestamp, and HTTP refresh success does not establish collection health. A valid
-  old results file can continue showing Online after persistence fails.
+- The one-shot collector uses redirected UTF-8 streams, explicit invalid-input exit
+  codes, a shared collection deadline for input/exit/output and a five-second cleanup
+  wait/drain budget. Output is limited to 256 Ki characters and stderr to 64 Ki
+  characters; bounded stderr is discarded. Invalid metric ranges become unavailable.
+  Synchronous Windows process start/kill and remote-provider cancellation are not
+  guaranteed by that deadline. If direct child exit cannot be confirmed, further
+  launches are suspended until host restart. No kill-on-parent-exit ownership exists.
+- Local WMI uses the selected normalized IP against local interface addresses or
+  loopback, not ComputerName. One Connect call is made. Explicit connection credential
+  rejection/lockout suspends that inventory entry until revision changes, it is
+  disabled/removed, or the host restarts. Other unsuccessful details attempts get
+  a cooldown of max(30 seconds, configured details interval); alternate IPs remain
+  available. State is in-memory and per entry, not per shared account.
+- LastMetricsUtc is nullable and preserves the most recent usable metrics time;
+  old JSON remains readable. A shared notice flags stale saved ping/metrics,
+  unknown metric age and unavailable metrics on credentialed online entries.
+  Thresholds allow for batch size, concurrency, address count and timeouts.
+  Status, outage history and audio still depend on observed ping state; HTTP
+  refresh alone does not establish monitoring health.
 - Removed server IDs are not pruned from `latest.json`; malformed results block
   subsequent updates until operator repair. CSV date retention has no byte quota
   and depends on completed ping cycles, valid inventory, and successful file deletion.
@@ -136,11 +147,15 @@ Default structure:
   errors. Collector warnings identify child launch, pipe, exit, timeout, cleanup,
   JSON and WMI stages without printing credentials, addresses or raw child output.
   Existing detailed inventory validation notices on the dashboard are unchanged.
-  This diagnostic-only change preserves retry/cancellation, polling, status, storage,
-  and deployment behavior; source review only, build/runtime verification pending.
-- One application instance per data root is required operationally but not enforced.
-  The process-local lock and shared temporary filename do not protect concurrent
-  instances, including overlapping host lifetimes during deployment/recycling.
+- Each upgraded worker holds an exclusive collector.lock file handle in its local
+  data root until collection stops. The file itself remains. Storage initialization,
+  lease contention and malformed existing JSON are retried every 15 seconds with
+  a visible safe startup notice; the worker does not collect until ready. It
+  never repairs/overwrites malformed JSON automatically. An older binary or a
+  different data root can still duplicate polling; retain one-instance operations.
+- Offline regression checks live under Tests/ and are excluded from application
+  build/publish content. The current changes are source-reviewed; the development
+  build, offline checks and authorized production verification remain pending.
 - Dashboard access has no application-enforced authentication requirement. Production
   access control, HTTPS, private data paths, and inventory/deployment/backup ACLs must
   be supplied by the deployment. Plaintext inventory credentials are copied to
@@ -190,7 +205,7 @@ Default structure:
 
 ## Notices
 
-- Configuration and storage notices are limited to 25% of the available content height.
+- Configuration, storage, worker startup and freshness notices share the bounded notice area (25% of available content height).
 - Notice areas scroll independently.
 - Server cards and page height remain fixed.
 

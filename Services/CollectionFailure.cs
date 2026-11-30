@@ -35,6 +35,10 @@ internal static class CollectionFailure
         var hint = code switch
         {
             0x80070775 => "Account locked out.",
+            0x80070020 => "Sharing violation. Check another writer or file lock.",
+            0x80070021 => "Lock violation. Check another writer or file lock.",
+            0x80070070 => "Disk full. Check available storage.",
+            _ when ex is System.Text.Json.JsonException => "Invalid JSON. Preserve the file and check approved recovery procedures.",
             0x8007052E => "Invalid username or password.",
             0x80070005 => "Access denied. Check permissions for this stage.",
             0x80041003 => "WMI access denied. Check WMI/DCOM permissions.",

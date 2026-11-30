@@ -160,7 +160,7 @@ public sealed class ServerCollector(
                 {
                     // Explicit rejection is different from permission denied.
                     // Do not try another IP or retry unchanged credentials automatically.
-                    var warning = "WMI suspended after explicit credential rejection or account lockout. Verify credentials; update inventory or restart only after approval.";
+                    var warning = $"WMI suspended after explicit credential rejection or account lockout (0x{metrics.ConnectionFailureCode:X8}). Verify credentials; update inventory or restart only after approval.";
                     snapshot = snapshot with { CollectionWarning = warning };
                     _retry[server.Id] = new(revision, DateTimeOffset.MaxValue, warning);
                     break;
