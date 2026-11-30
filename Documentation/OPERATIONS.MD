@@ -47,11 +47,34 @@ If the dashboard reports lease contention, verify another collector is not
 running. The worker retries storage/lease initialization every 15 seconds; a
 corrupt results file is preserved for approved recovery from backup.
 
+### When collection only works with the manual EXE
+
+Do not run the standalone host alongside IIS: they compete for the same exclusive
+writer lease. The standalone application's listening-on-localhost message is not
+proof of IIS worker startup. Open the actual IIS dashboard and F12 > Console:
+check Host (HTTP server type and PID), Worker state, Monitoring settings, and
+current per-server/loop diagnostics. An IIS in-process server type is distinct
+from Kestrel; Kestrel can also be an IIS out-of-process backend, so verify the
+actual IIS binding/application/hosting model privately. The console reports
+logical file names rather than physical paths and does not expose account names.
+
+Have the authorized operator verify the actual application/pool identity and
+effective Modify access on the configured data root (including latest.json,
+temporary replacement, History and collector.lock); access to read a file is
+not proof of permission to replace it. Use the existing IIS Manager application
+and pool settings read-only first; check the actual application path, pool
+state, worker lifetime, and existing authorized logs. Do not change shared
+pools, authentication policy, target permissions, or restart IIS from this
+checklist. A local WMI connection uses the host identity; remote WMI uses the
+configured account and still depends on host/target policy. Access denied is
+not proof that credentials are wrong. WMI access failures and save failures
+require separate investigation. The source does not resolve an external ACL.
+
 ### Deployment checklist (operator-owned)
 
 - Confirm the approved destination, Release profile and deletion disabled; keep
   the existing publish workflow. Back up current inventory, appsettings and Logs
-  before any copy. Verify that publishing will not overwrite newer runtime data.
+  before any copy. Runtime Logs/** is excluded from default build/publish items. Verify the actual publish output and preserve destination runtime files; existing profiles still have deletion disabled.
 - Use application-specific approved maintenance for locked binaries; never kill
   shared IIS processes, reset IIS, or purge the production site.
 - Verify one monitoring host, dedicated pool identity, read/execute application
@@ -86,8 +109,7 @@ until resolved.
 
 ## Reading monitoring diagnostics
 
-Use existing authorized application logs. The new stage labels distinguish a
-probe from storage and child-process failures:
+Use F12 > Console for the current host, worker and safe live warnings/errors, and existing authorized application logs for complete history and physical paths. The stage labels distinguish a probe from storage and child-process failures:
 
 | Log stage | What to inspect |
 | --- | --- |
@@ -600,7 +622,7 @@ Additional notes:
 
 - Metrics failures do not affect connectivity.
 - Metrics failures do not trigger audio.
-- No visible technical notice or refresh-error overlay. Open browser developer tools (F12 > Console) for safe inventory, storage, startup, freshness and refresh diagnostics. New or changed warnings and recovery are logged without repeating identical messages at each refresh. Raw collection warnings remain in authorized server logs.
+- No visible technical notice or refresh-error overlay. Open browser developer tools (F12 > Console) for safe inventory, storage, startup, freshness and refresh diagnostics. New or changed warnings and recovery are logged without repeating identical messages at each refresh. Current safe collector warnings and stage-specific save/read/retention failures are available in the console; raw saved warnings and full log history remain server-side.
 - Failures remain available in logs.
 
 ---

@@ -251,7 +251,8 @@
       const signature = JSON.stringify([level, message]);
       next.set(category, signature);
       if (currentDiagnostics.get(category) !== signature) {
-        const log = level === "error" ? console.error : console.warn;
+        const log = level === "error" ? console.error
+          : level === "warn" ? console.warn : console.info;
         log.call(console, "[Server monitor] " + category + ":", message);
       }
     }
