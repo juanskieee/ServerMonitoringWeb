@@ -1,9 +1,11 @@
+using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
 using System.Net;
 using System.Reflection;
 using System.Runtime.Versioning;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using ServerMonitoringWeb.Models;
 using ServerMonitoringWeb.Services;
@@ -64,6 +66,34 @@ static ProcessStartInfo Fixture(string mode)
     info.ArgumentList.Add("--fixture");
     info.ArgumentList.Add(mode);
     return info;
+}
+
+// Exercise the same configuration binding and validation as web startup.
+static MonitoringOptions BindPingInterval(string value)
+{
+    using var json = new MemoryStream(Encoding.UTF8.GetBytes(
+        $"{{\"Monitoring\":{{\"PingIntervalSeconds\":{value}}}}}"));
+    var configuration = new ConfigurationBuilder().AddJsonStream(json).Build();
+    var options = new MonitoringOptions();
+    configuration.GetSection("Monitoring").Bind(options);
+    return options;
+}
+
+var fractional = BindPingInterval("1.5");
+Check(new MonitoringOptions().PingIntervalSeconds == 1.5 &&
+    fractional.PingIntervalSeconds == 1.5 &&
+    TimeSpan.FromSeconds(fractional.PingIntervalSeconds).TotalMilliseconds == 1500 &&
+    Validator.TryValidateObject(fractional, new ValidationContext(fractional), null, true),
+    "fractional ping interval binds and validates as 1500ms");
+var integer = BindPingInterval("1");
+Check(integer.PingIntervalSeconds == 1 &&
+    Validator.TryValidateObject(integer, new ValidationContext(integer), null, true),
+    "existing integer ping interval remains valid");
+foreach (var invalid in new[] { "0.99", "3600.01" })
+{
+    var invalidOptions = BindPingInterval(invalid);
+    Check(!Validator.TryValidateObject(invalidOptions, new ValidationContext(invalidOptions), null, true),
+        "out-of-range fractional ping interval rejected: " + invalid);
 }
 
 Check(CollectionFailure.IsCredentialRejection(0x8007052Eu), "invalid credentials");

@@ -54,7 +54,7 @@ Repository defaults in `appsettings.json`:
 
 | Setting | Default |
 | --- | --- |
-| PingIntervalSeconds | 1 |
+| PingIntervalSeconds | 1.5 (fractional seconds supported) |
 | DetailsIntervalSeconds | 10 |
 | PingTimeoutMilliseconds | 1000 |
 | MetricsTimeoutSeconds | 20 (per attempted WMI child, not application shutdown) |

@@ -381,7 +381,7 @@ Current repository configuration:
 | Setting | Value | Purpose |
 |----------|----------|----------|
 | DataRoot | Omitted; defaults to `<ProjectRoot>\Logs` | Optional monitoring storage directory |
-| PingIntervalSeconds | 1 | Ping cycle interval |
+| PingIntervalSeconds | 1.5 | Ping cycle interval in seconds; fractional values from 1 through 3600 |
 | DetailsIntervalSeconds | 10 | Metrics collection interval |
 | PingTimeoutMilliseconds | 1000 | Maximum wait per ping |
 | MetricsTimeoutSeconds | 20 | Per-address child protocol/exit deadline; separate cleanup budget |
@@ -665,8 +665,9 @@ The ping log displays:
 - Up to two entries, with space reserved for both rows
 - Newest first
 - After initial load and each successful dashboard refresh: first entry immediately,
-  second at about 500ms, both hidden at about 1000ms until the next successful refresh
-- Dashboard refresh interval: 1500ms; the visual cycle does not delay requests
+  second at about 300ms, both hidden at about 600ms until the next successful refresh
+- Dashboard refresh interval: 1000ms; the visual cycle does not delay requests
+- Collection interval: 1.5 seconds by default; it does not control the CSS cycle
 
 Each entry contains:
 
@@ -675,7 +676,7 @@ Each entry contains:
 - Response time or N/A
 
 `latest.json` stores only the current pair of ping entries for each server.
-A completed pair is cleared when the next completed ping starts a new stored pair;
+Each completed ping prepends its observation and keeps the previous newest entry;
 the browser animation does not change stored results.
 
 Rules:

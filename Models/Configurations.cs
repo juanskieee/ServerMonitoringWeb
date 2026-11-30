@@ -15,8 +15,8 @@ public sealed class MonitoringOptions
     // DataRoot is resolved separately by DataPaths.
 
     // Ping and metrics use separate timers so slow WMI does not delay ping.
-    [Range(1, 3600)]
-    public int PingIntervalSeconds { get; set; } = 1;
+    [Range(1.0, 3600.0)]
+    public double PingIntervalSeconds { get; set; } = 1.5;
 
     // Interval between CPU, RAM, and disk checks.
     [Range(1, 3600)]

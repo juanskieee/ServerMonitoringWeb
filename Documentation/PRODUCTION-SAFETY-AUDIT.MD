@@ -7,9 +7,9 @@ Source baseline: `3d10301421f309b4c36b3a49abb43eab2ea381db` (merged PR #15).
 
 The current version retains one .NET 8 application, IIS hosting, read-only resource collection, separate ping/details loops and bounded per-loop concurrency. The abandoned desktop browser launcher and heartbeat shutdown have been removed. This addresses an application-controlled shutdown path, not all IIS lifetime, permission or WMI failures. The operator reported normal operation following rollback; that is useful feedback, not an independently verified soak test.
 
-Issue #17 follow-up: targeted reliability changes after the audited baseline add stage-specific diagnostics, connection rejection suspension/cooldown, IP-based locality, freshness notices, bounded child protocol/cleanup waits, exclusive writer ownership and storage startup retry. The original load tables remain nominal successful-cycle estimates. The source changes are not a new production audit or a revised safety score. No deployment settings changed. On November 30, 2026 the operator reported a successful solution build (3.6 seconds) and 26/26 passing offline checks in [Issue #17](https://github.com/juanskieee/ServerMonitoringWeb/issues/17#issuecomment-7265876822). Four CA1416 warnings in the separate test project prompted an explicit Windows-only assembly annotation; the operator confirmed a 2.4-second build and 26/26 passing checks without warnings in [Issue #17](https://github.com/juanskieee/ServerMonitoringWeb/issues/17#issuecomment-7265972494). The subsequent browser diagnostic presentation change moves safe summaries to the browser console without changing monitoring; its build/browser check and authorized IIS/soak validation remain pending.
+Issue #17 follow-up: targeted reliability changes after the audited baseline add stage-specific diagnostics, connection rejection suspension/cooldown, IP-based locality, freshness notices, bounded child protocol/cleanup waits, exclusive writer ownership and storage startup retry. The load tables below reflect current repository intervals and remain nominal successful-cycle estimates. The source changes are not a new production audit or a revised safety score. No deployment settings changed. On November 30, 2026 the operator reported a successful solution build (3.6 seconds) and 26/26 passing offline checks in [Issue #17](https://github.com/juanskieee/ServerMonitoringWeb/issues/17#issuecomment-7265876822). Four CA1416 warnings in the separate test project prompted an explicit Windows-only assembly annotation; the operator confirmed a 2.4-second build and 26/26 passing checks without warnings in [Issue #17](https://github.com/juanskieee/ServerMonitoringWeb/issues/17#issuecomment-7265972494). The subsequent browser diagnostic presentation change moves safe summaries to the browser console without changing monitoring; its build/browser check and authorized IIS/soak validation remain pending.
 
-The operator subsequently reported IIS monitoring stops unless the standalone EXE runs, along with WMI and storage access denials. Current browser diagnostics distinguish the serving process, writer-lease readiness and live stage failures; runtime Logs/** is excluded from default publishing. No IIS/ACL changes, access grants, process restarts or credential changes are made by this patch. Actual IIS startup/lifetime and storage/WMI authorization remain unverified; the issue is not considered resolved until authorized runtime validation.
+The operator subsequently reported IIS monitoring stops unless the standalone EXE runs, along with WMI and storage access denials. Current browser diagnostics distinguish the serving process, writer-lease readiness and live stage failures; runtime Logs/** is excluded from default publishing. No IIS/ACL changes, access grants, process restarts or credential changes are made by this patch. The operator subsequently reported successful IIS writer-lease acquisition after a scoped data-directory ACL correction. WMI authorization and CPU-provider issues remain unresolved, and the deployed fractional interval and unattended reliability remain unverified.
 
 ## Scope and evidence limits
 
@@ -29,13 +29,13 @@ No build, application launch, intranet probe, remote WMI query, IIS test, securi
 
 | Setting | Value | Interpretation |
 | --- | ---: | --- |
-| PingIntervalSeconds | 1 | Nominal cadence, per completed batch |
+| PingIntervalSeconds | 1.5 | Nominal cadence, per completed batch |
 | DetailsIntervalSeconds | 10 | Nominal CPU/RAM/disk batch cadence |
 | PingTimeoutMilliseconds | 1000 | Per address ping timeout |
 | MetricsTimeoutSeconds | 20 | Child deadline per attempted address; not host shutdown |
 | MaxConcurrentChecks | 4 | Independently applied to each loop |
 | HistoryRetentionDays | 7 | UTC dates including today |
-| Browser refresh | 3000 ms | One scheduled refresh chain per page |
+| Browser refresh | 1000 ms | One scheduled refresh chain per page |
 | Browser fetch abort | 8000 ms | Client-side fetch timeout |
 
 Source: [appsettings.json](../appsettings.json), [MonitoringWorker.cs](../Services/MonitoringWorker.cs), [dashboard.js](../wwwroot/js/dashboard.js). Deployed settings can differ.
@@ -68,16 +68,16 @@ No source-based CPU percentage, RAM ceiling or device-wear estimate is defensibl
 
 ## Ping collection and monitored-server traffic
 
-Let A be the total number of configured addresses across enabled entries. At a one-second cadence with all batches completing on schedule, A requests/second, 60A/minute and 86,400A/day are sent. Successful replies add the same number of packets. With one address per enabled server:
+Let A be the total number of configured addresses across enabled entries. At a 1.5-second cadence with all batches completing on schedule, A/1.5 requests/second, 40A/minute and 57,600A/day are sent. Successful replies add the same number of packets. With one address per enabled server:
 
 | Enabled servers (illustrative) | Requests/s | Requests/min | Requests/day |
 | ---: | ---: | ---: | ---: |
-| 8 | 8 | 480 | 691,200 |
-| 25 | 25 | 1,500 | 2,160,000 |
-| 50 | 50 | 3,000 | 4,320,000 |
-| 100 | 100 | 6,000 | 8,640,000 |
+| 8 | 5.33 | 320 | 460,800 |
+| 25 | 16.67 | 1,000 | 1,440,000 |
+| 50 | 33.33 | 2,000 | 2,880,000 |
+| 100 | 66.67 | 4,000 | 5,760,000 |
 
-A hypothetical IPv4 request/reply pair with 32-byte payloads is 120 IP-layer bytes (excluding link, VPN and other overhead). Eight addresses would consume about 0.96 kB/s; 100 about 12 kB/s. Actual bytes were not captured. Ordinary ICMP at this rate is expected to be light for healthy targets, but policy can block/log it and fleet-wide probes can resemble discovery. Four server slots and one-second timeouts mean 100 fully timing-out one-address servers can take roughly 25 seconds per batch plus overhead; no per-second guarantee applies.
+A hypothetical IPv4 request/reply pair with 32-byte payloads is 120 IP-layer bytes (excluding link, VPN and other overhead). Eight addresses would consume about 0.64 kB/s; 100 about 8 kB/s. Actual bytes were not captured. Ordinary ICMP at this rate is expected to be light for healthy targets, but policy can block/log it and fleet-wide probes can resemble discovery. Four server slots and one-second timeouts mean 100 fully timing-out one-address servers can take roughly 25 seconds per batch plus overhead; no per-second guarantee applies.
 
 ## WMI collection and target load
 
@@ -104,14 +104,14 @@ Expected normal target impact is low for narrow queries on healthy providers, no
 
 ## File system writes, growth, and interruption safety
 
-Let N be the enabled server count and K the number of entries retained in latest.json. Under nominal successful batches, snapshot replacement rate is N/1 + N/10 = 1.1N/second. Each details result (including a credential-skip result) also saves its snapshot. Only a known ping-state change appends an outage CSV row. There is no fixed metrics CSV write rate.
+Let N be the enabled server count and K the number of entries retained in latest.json. Under nominal successful batches, snapshot replacement rate is N/1.5 + N/10 ≈ 0.767N/second. Each details result (including a credential-skip result) also saves its snapshot. Only a known ping-state change appends an outage CSV row. There is no fixed metrics CSV write rate.
 
 | Enabled servers (illustrative) | Replacements/min | Replacements/hour | Replacements/day | Logical JSON written/day at 1 kB per retained entry, K=N |
 | ---: | ---: | ---: | ---: | ---: |
-| 8 | 528 | 31,680 | 760,320 | 6.08 GB |
-| 25 | 1,650 | 99,000 | 2,376,000 | 59.4 GB |
-| 50 | 3,300 | 198,000 | 4,752,000 | 237.6 GB |
-| 100 | 6,600 | 396,000 | 9,504,000 | 950.4 GB |
+| 8 | 368 | 22,080 | 529,920 | 4.24 GB |
+| 25 | 1,150 | 69,000 | 1,656,000 | 41.4 GB |
+| 50 | 2,300 | 138,000 | 3,312,000 | 165.6 GB |
+| 100 | 4,600 | 276,000 | 6,624,000 | 662.4 GB |
 
 Decimal units; assumed sizes and successful on-schedule cycles, not actual throughput or physical SSD writes. Each replacement writes the full temporary JSON and moves it over latest.json. Retained capacity is the current file, not the sum of all replacements. Full-file serialization scales approximately O(NK), quadratic when K=N. Details and dashboard requests also read the complete file.
 
@@ -123,7 +123,7 @@ The same-directory temporary-file replacement and delete-sharing readers support
 
 ## Network, security products, and dashboard traffic
 
-Dashboard refresh is approximately once every three seconds per active tab. For C tabs and H transferred bytes per refresh, nominal traffic is C*H/3 bytes/s and 28,800*C*H bytes/day. A hypothetical 50 kB response transfers 1.44 GB/day per continuously refreshing tab, or 14.4 GB/day for ten, excluding headers. The application configures no response compression or rate limiting; IIS/proxy behavior is unverified. Slow requests reduce cadence; an 8-second client abort does not guarantee server-side work stops.
+Dashboard refresh is approximately once every second per active tab. For C tabs and H transferred bytes per refresh, nominal traffic is C*H bytes/s and 86,400*C*H bytes/day. A hypothetical 50 kB response transfers 4.32 GB/day per continuously refreshing tab, or 43.2 GB/day for ten, excluding headers. The application configures no response compression or rate limiting; IIS/proxy behavior is unverified. Slow requests reduce cadence; an 8-second client abort does not guarantee server-side work stops.
 
 ICMP, DCOM/RPC and authentication activity can generate firewall, endpoint and security logs. Defender, Sophos, FortiGate, Palo Alto and Cisco Firepower policy behavior depends on the actual rules and cannot be inferred from the source. Ask the network/security team to approve the monitor scope, traffic and expected events. Do not disable security products, broaden firewall rules indiscriminately or infer target health from denied traffic.
 
