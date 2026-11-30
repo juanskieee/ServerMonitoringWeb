@@ -357,16 +357,18 @@ Spacing between sections is controlled by:
   markup is equal (including full timestamp, status, response time and placeholders).
   This applies to active, error and online Metrics Unavailable cards. Changed pairs
   replace the list; layout transitions may rebuild it.
-- Both rows stay visible, including after animation completion or a stalled snapshot.
-  The newest real row has a subtle 1200ms opacity animation from 0.85 to 1 on initial
-  render/new markup; the second row stays fully visible. Reduced-motion mode disables
-  that animation. No delayed reveal, hidden phase, timers, storage changes or extra
-  requests. Genuine new data can interrupt the animation without hiding either row.
+- A finite 1200ms CSS flash runs on initial/new list markup: newest real entry
+  visible immediately, second at 450ms, both hidden at 900ms, both visible again
+  at 1200ms. This keeps the original staged flash while preventing indefinitely
+  hidden unchanged/stalled data. Placeholder rows remain static; visibility
+  preserves layout. Reduced-motion mode disables the flash. No new timers,
+  requests, storage changes or deferred data updates. A genuine changed pair
+  can interrupt the cycle before completion, including the final hidden phase.
 - The error card, icon, and ping-log panel border retain their synchronized CSS blink.
   The panel background stays steady in both themes.
 - Refreshes do not create stored entries or reset a stored pair. Metrics updates
   preserve the pair; only a completed ping result advances it.
-- Ping logs remain visible on active/error cards and online Metrics Unavailable
+- Ping logs are present on active/error cards and online Metrics Unavailable
   cards; paused/checking cards omit them. Browser animation timing remains
   user-validated; refresh and collection cadence are independent. Synthetic DOM
   branch checks cover unchanged/changed pairs and layout transitions.
