@@ -314,9 +314,9 @@
       currentHeading.innerHTML = incomingHeading.innerHTML;
     }
 
-    // Full DOM equality includes exact timestamps, status, latency and placeholders.
-    // Keeping the same list prevents replaying the CSS flash on unchanged data.
-    if (currentPingLog && !currentPingLog.isEqualNode(incomingPingLog)) {
+    // Replay every visible ping log in the same dashboard update, even when
+    // the saved entries are unchanged. This changes presentation, not ping data.
+    if (currentPingLog) {
       currentPingLog.replaceWith(incomingPingLog);
     }
 
