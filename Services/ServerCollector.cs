@@ -179,9 +179,9 @@ public sealed class ServerCollector(
 
                 if (CollectionFailure.IsCredentialRejection(metrics.FailureCode))
                 {
-                    var warning = $"WMI suspended after explicit credential rejection or account lockout (0x{metrics.FailureCode:X8}). Verify credentials; update inventory or restart only after approval.";
-                    snapshot = snapshot with { CollectionWarning = warning };
-                    _retry[server.Id] = new(revision, DateTimeOffset.MaxValue, warning);
+                    var suspensionWarning = $"WMI suspended after explicit credential rejection or account lockout (0x{metrics.FailureCode:X8}). Verify credentials; update inventory or restart only after approval.";
+                    snapshot = snapshot with { CollectionWarning = suspensionWarning };
+                    _retry[server.Id] = new(revision, DateTimeOffset.MaxValue, suspensionWarning);
                     break;
                 }
 
