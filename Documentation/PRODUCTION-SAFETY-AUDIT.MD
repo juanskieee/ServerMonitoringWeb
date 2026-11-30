@@ -1,21 +1,29 @@
 # Production Safety and Server Impact Audit
 
-Reviewed: November 30, 2026 (Asia/Manila).  
-Source baseline: `3d10301421f309b4c36b3a49abb43eab2ea381db` (merged PR #15).
+Original source assessment: November 30, 2026 (UTC+08:00), baseline `3d10301421f309b4c36b3a49abb43eab2ea381db` (PR #15). Documentation reconciled against `5d1762c` on November 30, 2026. This is a retained qualitative assessment, not a new audit or measured score.
 
 **Production decision: conditional supervised internal use; not approved by this audit for unattended 24/7 operation. Overall safety score: 6/10 (engineering judgment, not a measured reliability score). Monitored-server impact: expected Low during healthy normal operation; Moderate during repeated authentication failures, unhealthy providers or duplicate monitoring.**
 
-The current version retains one .NET 8 application, IIS hosting, read-only resource collection, separate ping/details loops and bounded per-loop concurrency. The abandoned desktop browser launcher and heartbeat shutdown have been removed. This addresses an application-controlled shutdown path, not all IIS lifetime, permission or WMI failures. The operator reported normal operation following rollback; that is useful feedback, not an independently verified soak test.
+The application uses one Windows .NET 8 Razor Pages host with separate read-only
+ICMP and WMI loops, a one-shot WMI child process and bounded per-loop concurrency.
+Subsequent changes added stage diagnostics, credential-rejection suspension,
+retry cooldown, freshness reporting, IP-based locality, exclusive writer
+ownership and storage startup retry. The local CPU fallback is limited to
+confirmed local single-group targets. The agent pilot was reverted.
 
-Issue #17 follow-up: targeted reliability changes after the audited baseline add stage-specific diagnostics, connection rejection suspension/cooldown, IP-based locality, freshness notices, bounded child protocol/cleanup waits, exclusive writer ownership and storage startup retry. The load tables below reflect current repository intervals and remain nominal successful-cycle estimates. The source changes are not a new production audit or a revised safety score. No deployment settings changed. On November 30, 2026 the operator reported a successful solution build (3.6 seconds) and 26/26 passing offline checks in [Issue #17](https://github.com/juanskieee/ServerMonitoringWeb/issues/17#issuecomment-7265876822). Four CA1416 warnings in the separate test project prompted an explicit Windows-only assembly annotation; the operator confirmed a 2.4-second build and 26/26 passing checks without warnings in [Issue #17](https://github.com/juanskieee/ServerMonitoringWeb/issues/17#issuecomment-7265972494). The subsequent browser diagnostic presentation change moves safe summaries to the browser console without changing monitoring; its build/browser check and authorized IIS/soak validation remain pending.
-
-The operator subsequently reported IIS monitoring stops unless the standalone EXE runs, along with WMI and storage access denials. Current browser diagnostics distinguish the serving process, writer-lease readiness and live stage failures; runtime Logs/** is excluded from default publishing. No IIS/ACL changes, access grants, process restarts or credential changes are made by this patch. The operator subsequently reported successful IIS writer-lease acquisition after a scoped data-directory ACL correction. WMI authorization and CPU-provider issues remain unresolved, and the deployed fractional interval and unattended reliability remain unverified.
+The operator confirmed writer-lease acquisition under IIS after a scoped
+data-directory permission correction. Four remote WMI access denials remained;
+one was reproduced from production outside IIS, while the laptop reached one
+of its addresses. Credential equality and source/target security policy remain
+unverified. See CONTEXT for the current verification status. The separate offline
+regression project has been removed. Earlier successful builds/checks are historical
+evidence only. No new production validation or score is claimed.
 
 ## Scope and evidence limits
 
 Source/configuration review only. Reviewed startup, worker, WMI subprocess and queries, persistence, inventory models, Razor card handler, dashboard refresh, theme, project settings, publish profile and operating documentation. The active production servers.json is not available in Git. Enabled counts, address counts, credentials, target hardware, effective access, production configuration and actual load are unknown. Do not reuse the historical inventory counts from the earlier audit as current values.
 
-No build, application launch, intranet probe, remote WMI query, IIS test, security scan, load test or production change was performed for this update. The later operator-reported build and offline checks validate the development version from PR #19, not the live production deployment or the subsequent annotation change. No new external API/vendor documentation verification or package vulnerability assessment was performed. Examples below are calculated from repository defaults, not telemetry.
+No build, application launch, intranet probe, remote WMI query, IIS test, security scan, load test or production change was performed for this documentation update. No package vulnerability assessment was performed. Examples below are nominal estimates from repository defaults, not telemetry.
 
 ## Architecture assessment
 
@@ -129,7 +137,7 @@ ICMP, DCOM/RPC and authentication activity can generate firewall, endpoint and s
 
 ## Browser runtime
 
-One refresh chain prevents overlapping fetches per tab; a timeout is cleared in finally. The UI reuses cards/SVG nodes where possible, replaces changed fragments and renders the latest ping pair. Theme selection is stored locally; existing audio listeners support autoplay restrictions. No accumulating browser-heartbeat timer remains after PR #15. Refreshes still parse HTML and perform layout work, and the fixed viewport is intended for a small fleet. Source review does not establish browser memory/CPU stability over days or with many cards.
+One refresh chain prevents overlapping fetches per tab; a timeout is cleared in finally. The UI reuses cards/SVG nodes where possible, replaces changed fragments and renders the latest ping pair. Theme selection is stored locally; existing audio listeners support autoplay restrictions. There is no browser-heartbeat shutdown mechanism. Refreshes still parse HTML and perform layout work, and the fixed viewport is intended for a small fleet. Source review does not establish browser memory/CPU stability over days or with many cards.
 
 ## Failure modes and containment
 
@@ -168,7 +176,7 @@ One refresh chain prevents overlapping fetches per tab; a timeout is cleared in 
 
 ## Final decisions
 
-**Unattended 24/7 production approval: not established.** The current code is reasonable for a supervised small internal deployment when permissions, hosting, operational monitoring and security controls are approved. Removal of the browser watchdog is a meaningful improvement, and the current ten-second details cadence and outage-only history reduce overhead compared with the old audit. Neither improvement establishes reliability or safety for every production workload.
+**Unattended 24/7 production approval: not established.** The current code is reasonable for a supervised small internal deployment when permissions, hosting, operational monitoring and security controls are approved. The current ten-second details cadence, one-shot collection, exclusive writer lease and outage-only history do not establish reliability or safety for every production workload.
 
 **Overall score: 6/10**, retained as a qualitative source-review judgment. Normal read-only collection is not designed to change remote systems. Actual impact can still arise from authentication lockout, provider load, storage errors and duplicate collection.
 
@@ -177,22 +185,22 @@ One refresh chain prevents overlapping fetches per tab; a timeout is cleared in 
 1. Repeated invalid/denied authentication and possible shared-account lockout.
 2. Stale data presented as current after stopped or failed collection.
 3. Plaintext credentials, tracked infrastructure artifacts, and unverified access control.
-4. Child failure cleanup and multiple writers without enforceable ownership.
+4. Child failure cleanup and duplicate writers using different roots or older binaries.
 5. Whole-file persistence, storage startup failures and live-publish interruption.
 
 ### Top five improvements, preserving the architecture
 
 These are recommendations, not changes in this audit. Prioritize approved operational controls before changing the restored working application.
 
-1. Control repeated authentication failures; add targeted cooldown/backoff only if approved. Consider slower WMI cadence based on measured need.
-2. Make monitoring freshness and storage failures distinguishable from target status, with clear last-success times.
+1. Validate the existing rejection suspension and cooldown under approved conditions; investigate credential and security policy failures without repeated logon attempts. Consider slower WMI cadence based on measured need.
+2. Verify existing freshness and stage-specific storage diagnostics against saved timestamps and target status.
 3. Confirm access control, HTTPS, least privilege, confidential inventory/publish artifacts and repository policy.
 4. Validate single-instance IIS hosting, bound child cleanup, and protect deployment against overlap; retain one-shot collection.
 5. Measure JSON I/O; consider batching, size/pruning limits and recoverable snapshots only if justified. Preserve outage-only CSV and daily retention.
 
 ### User-run validation needed before approval
 
-- The operator-reported PR #19 development build and offline checks passed. The PR #20 rerun confirmed warning cleanup. Build the browser diagnostic change and verify it in developer tools, then verify the intended publish profile. Use a backup and approved maintenance/rollback plan; preserve inventory and results.
+- Build the current solution on the authorized Windows development machine and verify the dashboard/browser diagnostics and intended publish output. The standalone offline project is no longer present. Use a backup and approved maintenance/rollback plan; preserve inventory and results.
 - Observe that ping and resource readings advance through IIS without a manually launched EXE. Inspect existing timestamps and logs privately; dashboard refresh alone is insufficient.
 - Confirm dedicated pool identity, read access to inventory, Modify access to DataRoot, approved WMI authorization, single writer, authentication/TLS, runtime patches and endpoint/network policy.
 - In an isolated authorized test environment, run a 24–72 hour soak with representative inventory and clients; measure host/child CPU, private bytes, handles, child counts, writes, and target provider/security logs. Test faults only with a dedicated test account and approved isolated fixtures. No invalid-credential injection, disk-full tests, forced restarts, or remote probes on the live production server as part of this audit.
@@ -215,4 +223,4 @@ These are recommendations, not changes in this audit. Prioritize approved operat
 | [appsettings.json](../appsettings.json), [project file](../ServerMonitoringWeb.csproj), [publish profile](../Properties/PublishProfiles/FolderProfile.pubxml), [.gitignore](../.gitignore) | Current defaults, build/publish, tracked-artifact boundary |
 | [CONTEXT.MD](CONTEXT.MD), [OPERATIONS.MD](OPERATIONS.MD) | Technical and operating context |
 
-This document supersedes the earlier five-second/continuous CSV audit. It does not authorize production changes.
+This document retains a prior source-based risk judgment and current operational limits. It does not authorize production changes.

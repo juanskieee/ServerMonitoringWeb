@@ -1,6 +1,6 @@
 # Running and Configuring the Monitor
 
-Updated: November 30, 2026 (Asia/Taipei).
+Updated: November 30, 2026 (UTC+08:00).
 
 See `CONTEXT.MD` for implementation details and known limitations.
 See `AGENTS.md` for development rules and project constraints.
@@ -39,7 +39,7 @@ Grant the application identity:
 - Read access to inventory files
 - Write access to the configured data directory
 
-Run only one application instance per data root. An upgraded worker acquires an
+Run only one application instance per data root. The worker acquires an
 exclusive collector.lock handle. Never delete the file while monitoring; a
 remaining file does not mean a worker owns the handle. The pool requires Modify
 access to the data root (including the lock), not write access to the entire site.
@@ -70,6 +70,13 @@ configured account and still depends on host/target policy. Access denied is
 not proof that credentials are wrong. WMI access failures and save failures
 require separate investigation. The source does not resolve an external ACL.
 
+For remote WMI access denied, verify the approved inventory credentials privately
+and correlate existing target security logs with the failure. A successful laptop
+connection does not prove production connectivity or effective authorization. A
+failure reproduced from production outside IIS makes an IIS-only diagnosis less
+likely. Do not repeatedly retry credentials or alter UAC/DCOM/WMI/firewall policy
+without administrator approval.
+
 ### Deployment checklist (operator-owned)
 
 - Confirm the approved destination, Release profile and deletion disabled; keep
@@ -84,28 +91,18 @@ require separate investigation. The source does not resolve an external ACL.
 - Observe saved ping/metrics timestamps and browser-console diagnostics after deployment;
   do not inject failures or launch another collector against production.
 
-### Offline regression checks
+### Development build validation
 
-Keep the test sources in the development repository. The separate Windows-only
-project is not part of the main solution and is excluded from the application's
-default build/publish content. It is not required on IIS. Generated test bin/obj
-folders may be removed and regenerated.
-
-Latest operator-reported result (November 30, 2026, PR #20): solution build
-succeeded in 2.4 seconds; all 26 offline checks passed with no CA1416 warnings.
-The browser-console diagnostic change requires a fresh build and browser check.
-
-Run only on the Windows development machine, from the repository root:
+Run on the Windows development machine, from the repository root:
 
 ```powershell
 dotnet build .\ServerMonitoringWeb.sln
-dotnet run --project .\Tests\OfflineChecks\OfflineChecks.csproj
 ```
 
-The checks use synthetic local child processes, injected synthetic WMI results,
-documentation-only addresses and an isolated temporary directory. They do not start the monitoring host or
-contact production targets. A nonzero exit indicates a failure; do not deploy
-until resolved.
+The separate offline regression project is no longer present. A successful build
+is not proof of production WMI authorization, monitoring health or IIS behavior.
+After an approved deployment, observe existing dashboard diagnostics and saved
+timestamps. Do not start an additional collector against production data.
 
 ## Reading monitoring diagnostics
 
@@ -128,7 +125,7 @@ Exception type, HRESULT and native Win32 code (if available) are safe diagnostic
 fields; server IDs and even sanitized operational logs remain internal. Do not
 post raw logs, inventory values, child output or production paths publicly.
 Expected host cancellation is not logged as a failed collection. The configured
-collection intervals and per-address WMI deadline are unchanged. Child cleanup
+collection intervals and per-address WMI deadline apply independently. Child cleanup
 has a separate five-second wait/drain budget. Synchronous process start/kill may
 exceed it; an unconfirmed child exit suspends further launches for this host.
 Investigate privately and confirm no surviving child before an approved restart.
@@ -137,7 +134,7 @@ Investigate privately and confirm no surviving child before an approved restart.
 
 A successful connection does not guarantee valid CPU counters. The collector first
 uses formatted _Total and weighted Win32_Processor readings. If both provide
-invalid/missing values for a confirmed local target, it tries a read-only Windows
+invalid/missing values without throwing for a confirmed local target, it tries a read-only Windows
 system-time sample over 500ms. Remote targets never use the monitoring host's CPU.
 
 On the authorized target, a one-time read-only comparison is:
@@ -195,10 +192,8 @@ Inventory remains at `<ProjectRoot>\servers.json`.
 Startup logs show the resolved paths under `Inventory:`, `Data Directory:`,
 `Latest Results:`, and `History Directory:`.
 
-Existing files are not automatically migrated. To retain previous results, stop the
-application and copy `latest.json` and `History` from the previous data directory
-(formerly `C:\ProgramData\ServerMonitoring\Data` by default) into `Logs` or the configured
-data directory before restarting.
+Existing files are not automatically migrated when changing the data root.
+Use an approved stopped-application backup/restore procedure to preserve results.
 
 ### latest.json
 
@@ -348,38 +343,9 @@ WMI may run even when ping fails.
 
 It is not required for connectivity.
 
-Bandwidth collection and the previous:
-
-```json
-"NetworkInterface"
-```
-
-setting have been removed.
-
-Remove obsolete fields from both:
-
-- Repository inventory
-- Deployed inventories
-
-Strict validation rejects unsupported fields.
-
----
-
-# Server Ordering
-
-Cards remain sorted by existing server IDs.
-
-Preserve:
-
-```text
-srv09
-```
-
-Do not rename it to:
-
-```text
-srv08
-```
+The supported inventory fields are Id, Name, IpAddresses, ComputerName,
+Username, Password and Enabled. Unknown fields are rejected. Preserve existing
+server IDs; ordering uses the IDs in the inventory.
 
 ---
 
@@ -416,17 +382,7 @@ Monitoring defaults and validation ranges are defined by `MonitoringOptions` in:
 Models/Configurations.cs
 ```
 
-If omitted:
-
-```text
-MetricsTimeoutSeconds = 10
-```
-
-Repository configuration currently uses:
-
-```text
-MetricsTimeoutSeconds = 20
-```
+If omitted, MetricsTimeoutSeconds defaults to 20, matching appsettings.json.
 
 ---
 
@@ -441,15 +397,9 @@ Rules:
 - Each timer waits for its previous cycle to complete
 - Slow metrics collection cannot block ping collection
 
-The former:
-
-```text
-StaleAfterSeconds
-```
-
-setting remains removed. Freshness thresholds are derived from the current batch
-size, address count, concurrency and timeouts; a console diagnostic does not change
-connectivity state or generate outage events.
+Freshness thresholds are derived from the current batch size, address count,
+concurrency and timeouts. A console diagnostic does not change connectivity
+state or generate outage events.
 
 Confirmed invalid credentials/account lockout suspend WMI for the unchanged
 inventory entry. Correct the approved inventory configuration; disabling/removing
@@ -588,9 +538,7 @@ Status badges use:
 
 ## Utilization Colors
 
-CPU, RAM, C: donuts, and disk meters share one utilization palette.
-
-Metric-specific utilization colors have been removed.
+CPU, RAM, DISK donuts and per-drive meters share one utilization palette.
 
 Current thresholds:
 
@@ -659,12 +607,6 @@ The dashboard displays:
 - Disk capacity information
 - Ping history
 
-Removed features:
-
-- Bandwidth monitoring
-- Last Checked display
-- Stale metrics indicators
-
 ## Disk Display
 
 Only fixed drives reported by the server appear, in name order.
@@ -673,10 +615,8 @@ into more rows, with scrolling inside the drive area when needed.
 
 If no drive information is available, the card shows "Drive information unavailable".
 A reported drive without a usable capacity reading shows N/A and an empty track.
-The DISK gauge shows combined utilization across drives with valid readings.
-
-After upgrading from the C:/D: format, drive information appears after the next
-successful metrics collection. Servers without WMI credentials show no drive list.
+The DISK gauge is the arithmetic mean of valid per-drive usage percentages.
+Servers without usable WMI readings show unavailable metrics.
 
 ---
 
@@ -740,8 +680,8 @@ No page scrollbar is used.
 
 ```csv
 Timestamp,ServerId,ServerName,Event
-2026-11-19 14:33:01,srv01,RAIS_SERVER_MACHINE,Offline
-2026-11-19 14:41:15,srv01,RAIS_SERVER_MACHINE,Recovered
+2026-11-19 14:33:01,example,Example server,Offline
+2026-11-19 14:41:15,example,Example server,Recovered
 ```
 
 Both timestamps and filenames use UTC. The timestamp is when the ping completed.
@@ -795,6 +735,5 @@ Collection methods:
 
 The application does not modify target systems.
 
-The current editing session uses a hotspot and cannot validate intranet connectivity.
-
-Runtime network and IIS verification remains the responsibility of the user.
+Runtime network and IIS verification remains the responsibility of the authorized operator.
+Do not infer target failure from an off-network development environment.
