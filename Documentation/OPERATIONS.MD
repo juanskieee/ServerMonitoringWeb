@@ -41,6 +41,29 @@ Grant the application identity:
 
 Run only one application instance per data root.
 
+## Reading monitoring diagnostics
+
+Use existing authorized application logs. The new stage labels distinguish a
+probe from storage and child-process failures:
+
+| Log stage | What to inspect |
+| --- | --- |
+| Inventory load / Inventory failed | Presence, read access, JSON validity and inventory validation notices; inspect privately |
+| Storage initialization | Configured data root, directory existence and effective access |
+| Ping collection | Probe exception; routine unsuccessful replies still follow the existing connectivity rules |
+| Metrics collection / WMI connection, CPU, RAM, Disks | WMI authorization, provider/query errors or partial metrics |
+| Collector start / launch configuration | Application binaries, execution permissions, hosting configuration |
+| Collector stdin / pipe setup / output read / JSON / exit / stderr | Child process protocol, launch result and exit code; raw output is withheld |
+| Collector timeout / cleanup | Existing child deadline or termination/drain failure; no cleanup behavior changed |
+| Read latest results / Save ping results / Save metrics results (storage) | Result file access, locks, valid JSON and disk space; not evidence of target failure |
+| History retention (storage) | History directory access and file deletion errors |
+
+Exception type, HRESULT and native Win32 code (if available) are safe diagnostic
+fields; server IDs and even sanitized operational logs remain internal. Do not
+post raw logs, inventory values, child output or production paths publicly.
+Expected host cancellation is not logged as a failed collection. No new retries,
+timeouts or settings are introduced.
+
 ## Data Storage
 
 Deployment output contains the inventory file.

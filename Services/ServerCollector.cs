@@ -34,8 +34,11 @@ public sealed class ServerCollector(
                             ? reply
                             : null;
                     }
-                    catch (PingException)
+                    catch (PingException ex)
                     {
+                        // No extra warning for ordinary unreachable replies.
+                        logger.LogDebug("{ServerId}: Ping collection exception: {Failure}",
+                            server.Id, CollectionFailure.Describe(ex));
                         return null;
                     }
                 }));
@@ -142,9 +145,7 @@ public sealed class ServerCollector(
                 snapshot = snapshot with
                 {
                     CollectionWarning =
-                        CollectionFailure.Message(
-                            ex,
-                            server.Password)
+                        CollectionFailure.Describe(ex)
                 };
             }
         }
@@ -152,7 +153,7 @@ public sealed class ServerCollector(
         if (snapshot.CollectionWarning is { } warning)
         {
             logger.LogWarning(
-                "{ServerId}: {Warning}",
+                "{ServerId}: Metrics collection warning: {Warning}",
                 server.Id,
                 warning);
         }

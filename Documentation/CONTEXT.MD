@@ -129,6 +129,15 @@ Default structure:
 - Removed server IDs are not pruned from `latest.json`; malformed results block
   subsequent updates until operator repair. CSV date retention has no byte quota
   and depends on completed ping cycles, valid inventory, and successful file deletion.
+- Monitoring diagnostics distinguish inventory, ping collection, metrics collection,
+  snapshot read/save, startup storage and history retention failures. Logs use the
+  server ID (where applicable), stage, exception type/HRESULT and native Win32
+  code when available, rather than arbitrary exception messages or raw inventory
+  errors. Collector warnings identify child launch, pipe, exit, timeout, cleanup,
+  JSON and WMI stages without printing credentials, addresses or raw child output.
+  Existing detailed inventory validation notices on the dashboard are unchanged.
+  This diagnostic-only change preserves retry/cancellation, polling, status, storage,
+  and deployment behavior; source review only, build/runtime verification pending.
 - One application instance per data root is required operationally but not enforced.
   The process-local lock and shared temporary filename do not protect concurrent
   instances, including overlapping host lifetimes during deployment/recycling.

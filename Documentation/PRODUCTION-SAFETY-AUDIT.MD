@@ -7,6 +7,8 @@ Source baseline: `3d10301421f309b4c36b3a49abb43eab2ea381db` (merged PR #15).
 
 The current version retains one .NET 8 application, IIS hosting, read-only resource collection, separate ping/details loops and bounded per-loop concurrency. The abandoned desktop browser launcher and heartbeat shutdown have been removed. This addresses an application-controlled shutdown path, not all IIS lifetime, permission or WMI failures. The operator reported normal operation following rollback; that is useful feedback, not an independently verified soak test.
 
+Recommendation #1 follow-up: stage-specific diagnostics were added after the audited baseline. This is a targeted source/documentation update, not a new production audit or a revised safety score. No monitoring behavior or deployment settings changed; build and runtime verification are pending.
+
 ## Scope and evidence limits
 
 Source/configuration review only. Reviewed startup, worker, WMI subprocess and queries, persistence, inventory models, Razor card handler, dashboard refresh, theme, project settings, publish profile and operating documentation. The active production servers.json is not available in Git. Enabled counts, address counts, credentials, target hardware, effective access, production configuration and actual load are unknown. Do not reuse the historical inventory counts from the earlier audit as current values.
@@ -45,7 +47,7 @@ Source: [appsettings.json](../appsettings.json), [MonitoringWorker.cs](../Servic
 | High, deployment-dependent | No application-enforced authentication policy or HTTPS redirect. Production HSTS alone is not access control or a TLS configuration. Inventory contains plaintext credentials and is copied into build/publish output. | Program.ConfigurePipeline; project file; ServerDefinition |
 | High, deployment-dependent | The current folder profile targets a network share, with deletion disabled. It may still overwrite inventory/configuration or tracked results, and copying locked running binaries may yield inconsistent deployment. The repository is public and contains tracked historical Logs and legacy configuration. | FolderProfile.pubxml; project file; Git tree |
 | Medium | One writer per data root is not enforced across processes. IIS overlap or a manual EXE can race on the shared temporary file, lose updates and multiply polling. | ResultStore.UpdateAsync; OPERATIONS.MD |
-| Medium | Worker storage initialization can fail at startup. Later per-server catches cover both probe and save, so a path access error can be labeled Ping failed. Malformed latest.json blocks updates; no automatic recovery is present. | MonitoringWorker.ExecuteAsync/RunServerChecksAsync; ResultStore.ReadAll |
+| Medium | Worker storage initialization can fail at startup. Stage-specific diagnostics now distinguish collection from storage failures, but malformed latest.json still blocks updates; no automatic recovery is present. | MonitoringWorker.ExecuteAsync/RunServerChecksAsync; ResultStore.ReadAll |
 | Medium | Child cleanup can exceed its deadline: kill may throw, waits/drains have no timeout, child output has no size limit, and parent death has no application-level ownership guarantee. | CollectorProcess.RunAsync |
 | Medium | Local WMI is identified by ComputerName matching the host, not the selected IP. Missing/mismatched metadata can send explicit credentials to a local target; a matching name can also select local WMI despite a remote address. Scope.Connect is called twice; no claim of two transport sessions follows from that alone. | WmiCollector.Collect |
 | Medium | Whole-file rewrites per result serialize storage operations and scale poorly. Removed IDs are retained. History and snapshot updates are not transactional. | ResultStore.UpdateAsync/AppendHistoryAsync |
@@ -135,7 +137,7 @@ One refresh chain prevents overlapping fetches per tab; a timeout is cleared in 
 | IIS idle/recycle/stop | Worker pauses or stops with host. Configure approved dedicated pool startup/preload and appropriate idle/recycle policy; expect gaps. |
 | Invalid/missing inventory | Validation prevents that cycle; dashboard reports configuration errors. Restore authorized configuration privately. |
 | WMI denied or timeout | Metrics may be missing, partial or stale; repeated attempts remain possible. Review authorized identity and existing logs; do not repeatedly test credentials on production. |
-| Storage denied/locked | Initialization can fail; later errors may be reported as Ping/Details failed even when the probe succeeded. Inspect effective access and writer ownership. |
+| Storage denied/locked | Initialization can fail; stage-specific read/save/retention diagnostics distinguish storage errors from probe failures. Inspect effective access and writer ownership. |
 | Corrupt results | Reads fail; dashboard can show generic storage warning, and saves cannot recover automatically. Preserve evidence and restore approved data during maintenance. |
 | Competing collectors | No cross-process guard; stop only the authorized duplicate through approved procedure. Never start the manual EXE alongside IIS against the same data root. |
 | Publish over running binaries | File locks or partial updates possible. Use approved application-specific maintenance, backup and rollback. Never delete the entire deployed directory or reset shared IIS. |

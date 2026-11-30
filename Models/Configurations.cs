@@ -81,12 +81,18 @@ public sealed class InventoryConfiguration
 
     public bool IsValid => Errors.Count == 0;
 
+    // Safe summary for background logs; detailed validation errors remain
+    // available to the existing dashboard.
+    internal string Diagnostic { get; }
+
     private InventoryConfiguration(
         IReadOnlyList<ServerDefinition> servers,
-        IReadOnlyList<string> errors)
+        IReadOnlyList<string> errors,
+        string diagnostic = "Inventory validation failed")
     {
         Servers = servers;
         Errors = errors;
+        Diagnostic = diagnostic;
     }
 
     public static InventoryConfiguration Load(string path)
@@ -100,7 +106,8 @@ public sealed class InventoryConfiguration
             {
                 return new InventoryConfiguration(
                     [],
-                    ["Inventory exceeds the 1 MiB limit."]);
+                    ["Inventory exceeds the 1 MiB limit."],
+                    "Inventory exceeds the 1 MiB limit");
             }
 
             var inventory = JsonSerializer.Deserialize<ServerInventory>(file, JsonOptions);
@@ -110,7 +117,8 @@ public sealed class InventoryConfiguration
             {
                 return new InventoryConfiguration(
                     [],
-                    [$"Inventory must contain a nonempty Servers array. Add servers to {path}."]);
+                    [$"Inventory must contain a nonempty Servers array. Add servers to {path}."],
+                    "Missing or empty Servers array");
             }
 
             return ValidateServers(servers);
@@ -121,7 +129,8 @@ public sealed class InventoryConfiguration
             // Return expected file/JSON errors so the dashboard can explain the problem.
             return new InventoryConfiguration(
                 [],
-                [$"Could not read inventory at {path}: {ex.Message}"]);
+                [$"Could not read inventory at {path}: {ex.Message}"],
+                CollectionFailure.Describe(ex));
         }
     }
 

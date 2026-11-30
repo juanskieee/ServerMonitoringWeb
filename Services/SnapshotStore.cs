@@ -36,8 +36,8 @@ public sealed class SnapshotStore(
         catch (Exception ex)
         {
             _logger.LogError(
-                ex,
-                "Failed to load monitoring results.");
+                "Dashboard read latest results (storage) failed: {Failure}",
+                CollectionFailure.Describe(ex));
 
             StorageError =
                 "Monitoring results are currently unavailable.";
