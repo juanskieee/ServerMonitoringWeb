@@ -80,7 +80,8 @@ static MonitoringOptions BindPingInterval(string value)
 }
 
 var fractional = BindPingInterval("1.5");
-Check(new MonitoringOptions().PingIntervalSeconds == 1.5 &&
+Check(new MonitoringOptions().PingIntervalSeconds == 1 &&
+    new MonitoringOptions().MetricsTimeoutSeconds == 20 &&
     fractional.PingIntervalSeconds == 1.5 &&
     TimeSpan.FromSeconds(fractional.PingIntervalSeconds).TotalMilliseconds == 1500 &&
     Validator.TryValidateObject(fractional, new ValidationContext(fractional), null, true),
@@ -105,6 +106,20 @@ Check(WmiCollector.IsLocalAddress(IPAddress.Parse("::ffff:192.0.2.10"),
 Check(WmiCollector.IsLocalAddress(IPAddress.Loopback, []), "loopback");
 Check(!WmiCollector.IsLocalAddress(IPAddress.Parse("192.0.2.20"),
     [IPAddress.Parse("192.0.2.10")]), "different address remains remote");
+
+// Synthetic CPU times only: do not sample the actual host or contact WMI.
+Check(LocalCpu.CalculatePercent((0, 0, 0), (50, 80, 20)) == 50,
+    "local CPU uses kernel plus user minus idle");
+Check(LocalCpu.CalculatePercent((10, 20, 30), (110, 120, 30)) == 0,
+    "local CPU fully idle is valid zero");
+Check(LocalCpu.CalculatePercent((10, 20, 30), (10, 70, 80)) == 100,
+    "local CPU fully busy");
+Check(LocalCpu.CalculatePercent((10, 20, 30), (9, 40, 50)) is null,
+    "local CPU rejects regressing counters");
+Check(LocalCpu.CalculatePercent((0, 0, 0), (80, 70, 40)) is null,
+    "local CPU rejects inconsistent idle and kernel deltas");
+Check(LocalCpu.CalculatePercent((10, 20, 30), (10, 20, 30)) is null,
+    "local CPU rejects zero elapsed processor time");
 
 var valid = await CollectorProcess.RunAsync(Fixture("valid"), "{}", TimeSpan.FromSeconds(10), default);
 Check(valid.ExitCode == 0 && CollectorProcess.ParseMetrics(valid.Output).CpuPercent == 42, "valid child JSON");

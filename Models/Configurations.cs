@@ -16,7 +16,7 @@ public sealed class MonitoringOptions
 
     // Ping and metrics use separate timers so slow WMI does not delay ping.
     [Range(1.0, 3600.0)]
-    public double PingIntervalSeconds { get; set; } = 1.5;
+    public double PingIntervalSeconds { get; set; } = 1;
 
     // Interval between CPU, RAM, and disk checks.
     [Range(1, 3600)]
@@ -28,7 +28,7 @@ public sealed class MonitoringOptions
 
     // Maximum lifetime of each WMI child process, per attempted IP.
     [Range(1, 300)]
-    public int MetricsTimeoutSeconds { get; set; } = 10;
+    public int MetricsTimeoutSeconds { get; set; } = 20;
 
     // This limit applies independently to ping and metrics collection.
     [Range(1, 20)]

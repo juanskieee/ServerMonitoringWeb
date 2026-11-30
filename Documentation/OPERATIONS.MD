@@ -117,6 +117,7 @@ Use F12 > Console for the current host, worker and safe live warnings/errors, an
 | Storage initialization | Configured data root, directory existence and effective access |
 | Ping collection | Probe exception; routine unsuccessful replies still follow the existing connectivity rules |
 | Metrics collection / WMI connection, CPU, RAM, Disks | WMI authorization, provider/query errors or partial metrics |
+| WMI CPU sources / Local CPU fallback | Invalid formatted or processor data; local fallback only for a confirmed local single-group machine |
 | Collector start / launch configuration | Application binaries, execution permissions, hosting configuration |
 | Collector stdin / pipe setup / output read / JSON / exit / stderr | Child process protocol, launch result and exit code; raw output is withheld |
 | Collector timeout / cleanup | Per-address deadline, protocol size limit, or bounded cleanup failure; if launches are suspended, confirm child exit before approved restart |
@@ -131,6 +132,27 @@ collection intervals and per-address WMI deadline are unchanged. Child cleanup
 has a separate five-second wait/drain budget. Synchronous process start/kill may
 exceed it; an unconfirmed child exit suspends further launches for this host.
 Investigate privately and confirm no surviving child before an approved restart.
+
+### CPU unavailable while RAM or disk data is present
+
+A successful connection does not guarantee valid CPU counters. The collector first
+uses formatted _Total and weighted Win32_Processor readings. If both provide
+invalid/missing values for a confirmed local target, it tries a read-only Windows
+system-time sample over 500ms. Remote targets never use the monitoring host's CPU.
+
+On the authorized target, a one-time read-only comparison is:
+
+```powershell
+Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" |
+    Select-Object Name, PercentProcessorTime
+Get-CimInstance Win32_Processor |
+    Format-Table LoadPercentage, NumberOfLogicalProcessors
+```
+
+Interactive results do not prove the IIS identity's provider access. If CPU remains
+N/A, inspect the safe WMI CPU sources/local fallback messages and verify the actual
+selected address privately. Do not rebuild performance counters, restart WMI or
+broaden permissions based solely on N/A. Do not substitute a fake reading.
 
 ## Data Storage
 
@@ -381,7 +403,7 @@ Current repository configuration:
 | Setting | Value | Purpose |
 |----------|----------|----------|
 | DataRoot | Omitted; defaults to `<ProjectRoot>\Logs` | Optional monitoring storage directory |
-| PingIntervalSeconds | 1.5 | Ping cycle interval in seconds; fractional values from 1 through 3600 |
+| PingIntervalSeconds | 1 | Ping cycle interval in seconds; fractional values from 1 through 3600 |
 | DetailsIntervalSeconds | 10 | Metrics collection interval |
 | PingTimeoutMilliseconds | 1000 | Maximum wait per ping |
 | MetricsTimeoutSeconds | 20 | Per-address child protocol/exit deadline; separate cleanup budget |
@@ -665,11 +687,11 @@ The ping log displays:
 - Up to two entries, with space reserved for both rows
 - Newest first
 - On initial load and each successful dashboard refresh: first row immediately,
-  second after 450ms, both hidden at 900ms. If the next refresh is delayed or
-  fails, both return at 1200ms. All displayed logs restart together on the same
+  second after 1800ms, both hidden at 2700ms. If the next refresh is delayed or
+  fails, both return at 3600ms. All displayed logs restart together on the same
   dashboard update. Reduced-motion mode disables the flash.
-- Dashboard refresh interval: 1000ms; the visual effect does not delay requests
-- Collection interval: 1.5 seconds by default; it does not control the animation
+- Dashboard refresh interval: 3000ms; the visual effect does not delay requests
+- Collection interval: 1 second by default; it does not control the animation
 
 Each entry contains:
 
