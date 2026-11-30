@@ -120,6 +120,15 @@ public sealed class ServerCollector(
 
         foreach (var address in addresses)
         {
+            if (CollectorProcess.LaunchesSuspended)
+            {
+                snapshot = snapshot with
+                {
+                    CollectionWarning = "Collector launches suspended after unconfirmed child cleanup. Review existing processes before an approved restart."
+                };
+                break;
+            }
+
             try
             {
                 var metrics =

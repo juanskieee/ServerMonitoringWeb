@@ -8,7 +8,8 @@ namespace ServerMonitoringWeb.Pages;
 
 public sealed class IndexModel(
     SnapshotStore snapshots,
-    MonitoringConfiguration configuration)
+    MonitoringConfiguration configuration,
+    MonitoringWorker worker)
     : PageModel
 {
     public MonitoringConfiguration Configuration { get; } = configuration;
@@ -19,6 +20,7 @@ public sealed class IndexModel(
         snapshots.StorageError;
 
     public string? FreshnessWarning => snapshots.FreshnessWarning;
+    public string? StartupWarning => worker.StartupWarning;
 
     public void OnGet()
     {
