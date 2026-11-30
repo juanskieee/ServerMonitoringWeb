@@ -36,14 +36,6 @@ public sealed class SnapshotStore(
 
             var snapshots = _store.ReadLatest(enabledServers);
             var now = DateTimeOffset.UtcNow;
-            var agentIds = enabledServers.Where(server => server.UseAgent)
-                .Select(server => server.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            // Even if the worker stops, expired agent readings must not look current.
-            snapshots = snapshots.Select(snapshot =>
-                agentIds.Contains(snapshot.ServerId) &&
-                (snapshot.LastMetricsUtc is not { } timestamp || now - timestamp > AgentInbox.Freshness)
-                    ? snapshot with { CpuPercent = null, RamPercent = null, Disks = [] }
-                    : snapshot).ToList();
             var batches = Math.Ceiling((double)enabledServers.Count / options.MaxConcurrentChecks);
             var maxAddresses = enabledServers.Max(server => server.IpAddresses.Length);
             var pingLimit = TimeSpan.FromSeconds(Math.Max(60,
@@ -56,7 +48,7 @@ public sealed class SnapshotStore(
                 HasMetrics(snapshot) &&
                 (snapshot.LastMetricsUtc is not { } last || now - last > metricsLimit));
             var credentialed = enabledServers.Where(server =>
-                server.UseAgent || (!string.IsNullOrWhiteSpace(server.Username) && !string.IsNullOrEmpty(server.Password)))
+                !string.IsNullOrWhiteSpace(server.Username) && !string.IsNullOrEmpty(server.Password))
                 .Select(server => server.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var unavailable = snapshots.Count(snapshot => snapshot.IsOnline == true &&
                 credentialed.Contains(snapshot.ServerId) && !HasMetrics(snapshot));
