@@ -586,10 +586,10 @@ h1 {
   font-size: var(--font-sm);
 }
 
-/* A shared five-second visual cycle, independent of dashboard polling.
-   JavaScript aligns newly rendered rows to the existing animation phase. */
+/* Every successful dashboard refresh replaces all displayed ping lists.
+   Restore visibility at the end if the next refresh is delayed or fails. */
 .ping-log > li:not(.ping-log-empty) {
-  animation: ping-log-entry 5000ms step-end infinite;
+  animation: ping-log-entry 1200ms step-end;
 }
 
 .ping-log > li:nth-child(2):not(.ping-log-empty) {
@@ -598,19 +598,15 @@ h1 {
 
 @keyframes ping-log-entry {
   0% { visibility: visible; }
-  90% { visibility: hidden; }
+  75% { visibility: hidden; }
   100% { visibility: visible; }
 }
 
 @keyframes ping-log-second-entry {
   0% { visibility: hidden; }
-  40% { visibility: visible; }
-  90% { visibility: hidden; }
-  100% { visibility: hidden; }
-}
-
-.ping-log-refresh-failed .ping-log > li:not(.ping-log-empty) {
-  animation: none;
+  37.5% { visibility: visible; }
+  75% { visibility: hidden; }
+  100% { visibility: visible; }
 }
 
 .ping-log li {
