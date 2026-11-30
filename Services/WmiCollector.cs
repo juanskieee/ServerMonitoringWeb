@@ -15,6 +15,7 @@ internal static class WmiCollector
         string ipAddress)
     {
         var metrics = new CollectionMetrics();
+        var stage = "WMI target identification (local interface enumeration)";
 
         try
         {
@@ -30,11 +31,13 @@ internal static class WmiCollector
 
             if (isLocal)
             {
+                stage = "WMI local connection (host identity)";
                 scope = new ManagementScope(
                     @"\\localhost\root\cimv2");
             }
             else
             {
+                stage = "WMI remote connection (configured credentials)";
                 var options = new ConnectionOptions
                 {
                     Username = server.Username,
@@ -72,7 +75,7 @@ internal static class WmiCollector
         {
             metrics.FailureCode = CollectionFailure.GetCode(ex);
             metrics.Warnings.Add(
-                $"WMI connection or target identification: {CollectionFailure.Describe(ex)}");
+                $"{stage}: {CollectionFailure.Describe(ex)}");
         }
 
         return metrics;

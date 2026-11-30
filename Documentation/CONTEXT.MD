@@ -36,7 +36,7 @@ See `AGENTS.md` for development rules and `OPERATIONS.MD` for setup and troubles
   - Unknown JSON properties
   - 1 MiB maximum file size
 
-- Inventory files are copied during build and publish and must be preserved during deployment.
+- Inventory files are copied during build and publish and must be preserved during deployment. Runtime Logs/** is excluded from default build/publish items; the worker initializes missing data folders/files without replacing existing results.
 
 - `Models/Configurations.cs` contains `MonitoringOptions`, `MonitoringConfiguration`, and
   `InventoryConfiguration`. Path resolution is defined in `Services/DataPaths.cs`.
@@ -105,8 +105,7 @@ Default structure:
   (November 30, 2026, PR #20): the operator reported a successful .NET 8 solution
   build (2.4 seconds), 26/26 offline checks passed and no CA1416 warnings in
   [Issue #17](https://github.com/juanskieee/ServerMonitoringWeb/issues/17#issuecomment-7265972494).
-  The new browser diagnostic change needs its own build and browser verification;
-  authorized IIS/runtime verification also remains pending.
+  The later host/worker console diagnostics and publish exclusion need a fresh build and browser/publish verification. The operator reported IIS collection stalls without a manually launched EXE; standalone logs show WMI and storage access denials. The effective IIS identity, host lifetime, data path and write access are not established; source changes do not grant permissions or prove a hosting fix.
 
 ---
 
@@ -114,7 +113,7 @@ Default structure:
 
 - The updated source/configuration audit in `PRODUCTION-SAFETY-AUDIT.MD`
   reviews the restored application after PR #15, current ten-second details cadence,
-  three-second dashboard refresh, outage-only history and daily retention. It makes
+  one-second dashboard refresh, outage-only history and daily retention. It makes
   no application/configuration changes; no new build, production tests or resource
   measurements were performed. The current production inventory and effective
   deployment controls are not available for verification.
@@ -148,7 +147,7 @@ Default structure:
   code when available, rather than arbitrary exception messages or raw inventory
   errors. Collector warnings identify child launch, pipe, exit, timeout, cleanup,
   JSON and WMI stages without printing credentials, addresses or raw child output.
-  Inventory validation reports field rules and zero-based entry indices, not raw inventory values or filesystem paths.
+  Inventory validation reports field rules and zero-based entry indices, not raw inventory values or filesystem paths. WMI target identification, local host-identity connection and remote configured-credential connection have distinct stage labels. WMI authentication behavior is unchanged.
 - Each upgraded worker holds an exclusive collector.lock file handle in its local
   data root until collection stops. The file itself remains. Storage initialization,
   lease contention and malformed existing JSON are retried every 15 seconds with
@@ -210,13 +209,12 @@ Default structure:
 ## Browser diagnostics
 
 - No visible technical notice panel or refresh-error overlay. The existing card
-  response carries Razor-encoded JSON with safe inventory, storage, startup and
-  freshness summaries. The browser developer console logs new/changed diagnostics,
+  response carries Razor-encoded JSON with safe host type/PID, logical file names, monitoring settings, worker state, inventory, storage, freshness and live per-loop/per-entry failure summaries. The browser developer console logs new/changed diagnostics,
   clears and refresh failures/recovery; identical messages are not repeated on
-  every three-second refresh. No extra endpoint or polling timer.
+  every one-second refresh. No extra endpoint or polling timer.
 - Do not send raw server exception messages, credentials, filesystem paths, raw
   child output or historical CollectionWarning text to the browser. Full
-  background collector diagnostics remain in authorized server logs. Browser
+  background collector diagnostics remain in authorized server logs. Current sanitized live warnings and stage failures are also retained in memory by loop/entry, cleared on recovery and pruned for disabled/removed entries; this is not a historical log stream. Browser
   console data is accessible to anyone who can load the dashboard; hiding a
   message from the layout is not access control.
 - Server cards, connectivity states, gauges, ping logs and audio remain unchanged.

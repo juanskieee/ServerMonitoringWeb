@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using ServerMonitoringWeb.Models;
 
 namespace ServerMonitoringWeb.Services;
@@ -13,6 +14,38 @@ public sealed class MonitoringWorker(
     private DateTime? _lastHistoryCleanupDate;
     private volatile string? _startupWarning = "Monitoring worker is starting.";
     public string? StartupWarning => _startupWarning;
+
+    // Retain current safe diagnostics, not arbitrary ILogger output or saved warnings.
+    private readonly ConcurrentDictionary<(string Loop, string ServerId, string Kind), BrowserDiagnostic>
+        _diagnostics = new();
+
+    public IReadOnlyList<BrowserDiagnostic> GetDiagnostics() =>
+        _diagnostics.Values.OrderBy(entry => entry.Category, StringComparer.Ordinal).ToArray();
+
+    private void SetDiagnostic(string loop, string serverId, string kind, string level, string? message)
+    {
+        var key = (loop, serverId.ToUpperInvariant(), kind);
+        if (message is null)
+        {
+            _diagnostics.TryRemove(key, out _);
+            return;
+        }
+
+        var category = string.IsNullOrEmpty(serverId)
+            ? $"{loop} {kind}"
+            : $"{serverId}: {loop} {kind}";
+        _diagnostics[key] = new(category, level, message);
+    }
+
+    private void PruneDiagnostics(string loop, IEnumerable<ServerDefinition> servers)
+    {
+        var ids = servers.Select(server => server.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in _diagnostics.Keys)
+        {
+            if (key.Loop == loop && key.ServerId.Length > 0 && !ids.Contains(key.ServerId))
+                _diagnostics.TryRemove(key, out _);
+        }
+    }
 
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
@@ -106,6 +139,9 @@ public sealed class MonitoringWorker(
 
                 if (!inventory.IsValid)
                 {
+                    PruneDiagnostics(loop, []);
+                    SetDiagnostic(loop, "", "loop", "error",
+                        $"Inventory failed: {inventory.Diagnostic}; {inventory.Errors.Count} error(s).");
                     logger.LogError(
                         "{Loop} loop: Inventory failed: {Reason}; {ErrorCount} error(s). Check servers.json privately.",
                         loop,
@@ -132,6 +168,8 @@ public sealed class MonitoringWorker(
                         cancellationToken);
                     _lastHistoryCleanupDate = todayUtc;
                 }
+
+                SetDiagnostic(loop, "", "loop", "error", null);
             }
             catch (OperationCanceledException)
                 when (cancellationToken.IsCancellationRequested)
@@ -140,6 +178,7 @@ public sealed class MonitoringWorker(
             }
             catch (Exception ex)
             {
+                SetDiagnostic(loop, "", "loop", "error", $"{stage} failed: {CollectionFailure.Describe(ex)}");
                 logger.LogError(
                     "{Loop} loop: {Stage} failed: {Failure}",
                     loop,
@@ -159,6 +198,9 @@ public sealed class MonitoringWorker(
         var enabledServers =
             inventory.Servers
                 .Where(server => server.Enabled);
+
+        var loop = collectDetails ? "Metrics" : "Ping";
+        PruneDiagnostics(loop, enabledServers);
 
         if (collectDetails)
             collector.PruneRetries(enabledServers);
@@ -186,6 +228,9 @@ public sealed class MonitoringWorker(
                         var metrics = await collector.CollectMetricsAsync(
                             server, currentSnapshot.IpAddress, cancellation);
 
+                        // Only current collector/retry warnings, never raw saved warnings.
+                        SetDiagnostic(loop, server.Id, "collection", "warn", metrics.CollectionWarning);
+
                         stage = "Save metrics results (storage)";
                         await store.SaveMetricsAsync(server, metrics, cancellation);
                     }
@@ -196,6 +241,8 @@ public sealed class MonitoringWorker(
                         stage = "Save ping results (storage)";
                         await store.SavePingAsync(server, pingResult, cancellation);
                     }
+
+                    SetDiagnostic(loop, server.Id, "operation", "error", null);
                 }
                 catch (OperationCanceledException)
                     when (cancellation.IsCancellationRequested)
@@ -204,6 +251,8 @@ public sealed class MonitoringWorker(
                 }
                 catch (Exception ex)
                 {
+                    SetDiagnostic(loop, server.Id, "operation", "error",
+                        $"{stage} failed: {CollectionFailure.Describe(ex)}");
                     logger.LogError(
                         "{ServerId}: {Stage} failed: {Failure}",
                         server.Id,

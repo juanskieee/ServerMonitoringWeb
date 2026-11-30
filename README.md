@@ -74,7 +74,7 @@ Inventory reloads each monitoring cycle and dashboard request. Monitoring option
 
 The default data directory is Logs beside the application. An absolute local `Monitoring:DataRoot` can override it. History records state transitions, not every metrics sample. Retention runs daily while collection is operating.
 
-The current Visual Studio FolderProfile publishes a framework-dependent Release build to the configured destination with destination deletion disabled. Review the destination privately. Before approved deployment, preserve the existing inventory, configuration and history; publishing can still overwrite files. Use the authorized application-specific maintenance and rollback procedure for locked binaries. Do not delete the site, mirror/purge its data, or reset shared IIS.
+The current Visual Studio FolderProfile publishes a framework-dependent Release build to the configured destination with destination deletion disabled. Review the destination privately. Before approved deployment, preserve the existing inventory, configuration and history; publishing can still overwrite inventory and application files. Runtime Logs/** is excluded from default build/publish items; verify output and preserve existing destination data. Use the authorized application-specific maintenance and rollback procedure for locked binaries. Do not delete the site, mirror/purge its data, or reset shared IIS.
 
 IIS hosts the worker and dashboard together; keep exactly one monitoring instance per data root. Upgraded workers acquire an exclusive writer handle and retry startup storage failures without deleting existing results. Use administrator-approved startup/preload and idle settings and verify the actual pool identity has read access to inventory/application files and appropriate Modify access to data. Do not manually launch the host EXE alongside IIS. No extra service installation is required.
 
@@ -86,7 +86,7 @@ IIS hosts the worker and dashboard together; keep exactly one monitoring instanc
 | Read/save results (storage) failed: access denied | Inspect effective data access; this does not establish a target connectivity failure |
 | Metrics collection / collector warning | Use the stage and safe HRESULT/native code to distinguish launch, timeout, protocol and WMI failures |
 | WMI access denied / metrics unavailable | Verify authorized WMI credentials and process/target permissions |
-| Dashboard refreshes but data does not advance | Open F12 > Console for startup/freshness/refresh diagnostics, check worker logs and saved timestamps; HTTP refresh is not monitoring health |
+| Dashboard refreshes but data does not advance | Open F12 > Console for host type/PID, writer-lease state, live per-server collection/save failures, freshness/refresh diagnostics; check authorized worker logs and saved timestamps; HTTP refresh is not monitoring health |
 | WMI suspended | Explicit credential rejection/lockout; verify and correct approved inventory, not repeated retries |
 | Locked DLL or EXE during publish | Use approved maintenance; do not force a copy or kill shared IIS processes |
 

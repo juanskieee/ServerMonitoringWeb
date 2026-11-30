@@ -46,7 +46,7 @@ public sealed record ServerSnapshot
     // Current pair of ping checks, newest first; resets before the next pair.
     public PingLogEntry[] PingLog { get; init; } = [];
 
-    // Non-fatal collection warning shown by the dashboard.
+    // Non-fatal collection warning stored with the snapshot; not rendered raw.
     public string? CollectionWarning { get; init; }
 
     // User-friendly connectivity status for display.
