@@ -591,14 +591,14 @@ h1 {
   visibility: hidden;
 }
 
-.ping-log-cycling > li:not(.ping-log-empty) {
-  animation: ping-log-entry 1800ms step-end;
-}
+    .ping-log-cycling > li:not(.ping-log-empty) {
+        animation: ping-log-entry 600ms step-end;
+    }
 
-.ping-log-cycling > li:nth-child(2):not(.ping-log-empty) {
-  animation-duration: 900ms;
-  animation-delay: 900ms;
-}
+    .ping-log-cycling > li:nth-child(2):not(.ping-log-empty) {
+        animation-duration: 300ms;
+        animation-delay: 300ms;
+    }
 
 @keyframes ping-log-entry {
   from { visibility: visible; }
