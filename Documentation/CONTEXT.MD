@@ -40,7 +40,7 @@ See `AGENTS.md` for development rules and `OPERATIONS.MD` for setup and troubles
 
 - `Models/Configurations.cs` contains `MonitoringOptions`, `MonitoringConfiguration`, and
   `InventoryConfiguration`. Path resolution is defined in `Services/DataPaths.cs`.
-- `PingIntervalSeconds` supports fractional seconds from 1 through 3600 and defaults to 1.5 (1500ms). The existing PeriodicTimer uses that value directly; slow batches still coalesce missed ticks. Metrics remain 10s and dashboard polling remains 1000ms. Settings are read at startup.
+- `PingIntervalSeconds` supports fractional seconds from 1 through 3600 and defaults to 1 second, matching appsettings.json. The existing PeriodicTimer uses that value directly; slow batches still coalesce missed ticks. Metrics remain 10s, per-address metrics timeout 20s, and dashboard polling 3000ms. Settings are read at startup.
 - Visual Studio's JSON editor may request the external SchemaStore appsettings schema.
   Schema download failures are editor diagnostics; monitoring settings are validated
   independently at application startup. See `OPERATIONS.MD` for the editor setting.
@@ -106,7 +106,7 @@ Default structure:
   (November 30, 2026, PR #20): the operator reported a successful .NET 8 solution
   build (2.4 seconds), 26/26 offline checks passed and no CA1416 warnings in
   [Issue #17](https://github.com/juanskieee/ServerMonitoringWeb/issues/17#issuecomment-7265972494).
-  The operator subsequently verified the IIS host and successful writer-lease acquisition after a scoped data-directory ACL correction. Remaining WMI access denials and a CPU-provider warning are unresolved. Fractional ping interval binding/range checks were added to the offline harness; the new build, checks and deployed cadence still need operator validation. No live probes were performed for this change.
+  The operator subsequently verified the IIS host and successful writer-lease acquisition after a scoped data-directory ACL correction. Remaining WMI access denials and a CPU-provider warning are unresolved. The local CPU fallback and updated configuration defaults have synthetic regression checks; the new build, checks and deployed CPU reading still need operator validation. The active inventory is private; the fallback is conditional on the selected address actually being local. No live probes were performed for this change.
 
 ---
 
@@ -114,7 +114,7 @@ Default structure:
 
 - The updated source/configuration audit in `PRODUCTION-SAFETY-AUDIT.MD`
   reviews the restored application after PR #15, current ten-second details cadence,
-  one-second dashboard refresh, outage-only history and daily retention. It makes
+  three-second dashboard refresh, outage-only history and daily retention. It makes
   no application/configuration changes; no new build, production tests or resource
   measurements were performed. The current production inventory and effective
   deployment controls are not available for verification.
@@ -128,7 +128,13 @@ Default structure:
   guaranteed by that deadline. If direct child exit cannot be confirmed, further
   launches are suspended until host restart. No kill-on-parent-exit ownership exists.
 - Local WMI uses the selected normalized IP against local interface addresses or
-  loopback, not ComputerName. One Connect call is made. Explicit WMI credential
+  loopback, not ComputerName. One Connect call is made. If the existing formatted
+  CPU counter and weighted processor fallback return invalid/missing data for a
+  confirmed local target, the same child samples Windows GetSystemTimes twice
+  500ms apart, for a single active processor group only. This uses kernel+user
+  minus idle deltas; it does not use the process CPU or assume 0%. Remote targets
+  never use host CPU. Missing/invalid data retains N/A and safe source-specific
+  diagnostics; credential rejection from the formatted query is not swallowed. Explicit WMI credential
   rejection/lockout suspends that inventory entry until revision changes, it is
   disabled/removed, or the host restarts. Other unsuccessful details attempts get
   a cooldown of max(30 seconds, configured details interval); alternate IPs remain
@@ -212,7 +218,7 @@ Default structure:
 - No visible technical notice panel or refresh-error overlay. The existing card
   response carries Razor-encoded JSON with safe host type/PID, logical file names, monitoring settings, worker state, inventory, storage, freshness and live per-loop/per-entry failure summaries. The browser developer console logs new/changed diagnostics,
   clears and refresh failures/recovery; identical messages are not repeated on
-  every one-second refresh. No extra endpoint or polling timer.
+  every three-second refresh. No extra endpoint or polling timer.
 - Do not send raw server exception messages, credentials, filesystem paths, raw
   child output or historical CollectionWarning text to the browser. Full
   background collector diagnostics remain in authorized server logs. Current sanitized live warnings and stage failures are also retained in memory by loop/entry, cleared on recovery and pruned for disabled/removed entries; this is not a historical log stream. Browser
@@ -352,14 +358,14 @@ Spacing between sections is controlled by:
 - Each server stores one pair of completed ping checks, newest first.
 - Each completed ping prepends the new entry and retains the preceding newest entry,
   forming a rolling latest-two list. Both successful and failed pings follow this behavior.
-- Dashboard refreshes run every 1000ms; ping collection defaults to 1500ms.
+- Dashboard refreshes run every 3000ms; ping collection defaults to 1000ms.
   Each successful dashboard update replaces every displayed ping list, including
   identical pairs, to restart all flashes together within the same page. This
   applies to active, error and online Metrics Unavailable cards; layout transitions
   may rebuild the card. Saved values and timestamps are never fabricated.
-- A finite 1200ms CSS flash runs on initial/new list markup: newest real entry
-  visible immediately, second at 450ms, both hidden at 900ms, both visible again
-  at 1200ms if the next refresh is delayed or fails. The normal 1000ms refresh
+- A finite 3600ms CSS flash runs on initial/new list markup: newest real entry
+  visible immediately, second at 1800ms, both hidden at 2700ms, both visible again
+  at 3600ms if the next refresh is delayed or fails. The normal 3000ms refresh
   restarts the flash before its final visibility restoration. Placeholder rows
   remain static; visibility preserves layout. Reduced-motion mode disables the
   flash. No new timers, requests, storage changes or deferred data updates.

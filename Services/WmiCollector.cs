@@ -58,7 +58,7 @@ internal static class WmiCollector
             // One failed metric should not prevent other readings.
             ReadMetric(
                 "CPU",
-                () => CollectCpu(scope, metrics),
+                () => CollectCpu(scope, metrics, isLocal),
                 metrics);
 
             ReadMetric(
@@ -112,89 +112,96 @@ internal static class WmiCollector
 
     private static void CollectCpu(
         ManagementScope scope,
-        CollectionMetrics metrics)
+        CollectionMetrics metrics,
+        bool isLocal)
     {
-        // PowerShell equivalent:
-        // Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor |
-        //     Where-Object Name -eq "_Total" |
-        //     Select-Object Name, PercentProcessorTime
+        metrics.CpuPercent = ReadWmiCpu(scope, out var unavailable);
+        if (metrics.CpuPercent.HasValue)
+            return;
 
+        // Only use host-wide Windows timing for a target confirmed to be local.
+        // Never substitute the monitoring host's CPU for a remote server.
+        if (isLocal)
+        {
+            try
+            {
+                metrics.CpuPercent = LocalCpu.ReadPercent();
+                if (metrics.CpuPercent.HasValue)
+                    return;
+
+                metrics.Warnings.Add(
+                    "Local CPU fallback: no valid system-time sample or multiple processor groups.");
+            }
+            catch (Exception ex)
+            {
+                metrics.Warnings.Add(
+                    $"Local CPU fallback: {CollectionFailure.Describe(ex)}");
+            }
+        }
+
+        // These are fixed labels and sanitized exception codes, not raw WMI data.
+        metrics.Warnings.Add($"WMI CPU sources ({(isLocal ? "local" : "remote")} target): {unavailable}");
+        throw new InvalidDataException("No usable CPU reading returned.");
+    }
+
+    private static double? ReadWmiCpu(
+        ManagementScope scope,
+        out string unavailable)
+    {
         const string formattedCpuQuery =
             "SELECT PercentProcessorTime " +
             "FROM Win32_PerfFormattedData_PerfOS_Processor " +
             "WHERE Name='_Total'";
 
+        unavailable = "Formatted _Total missing or outside 0–100.";
         try
         {
-            // Preferred source because Windows already calculated the value.
-            var row = Query(
-                scope,
-                formattedCpuQuery).FirstOrDefault();
-
-            if (row is not null)
-            {
-                metrics.CpuPercent = GetDouble(
-                    row,
-                    "PercentProcessorTime");
-            }
+            var row = Query(scope, formattedCpuQuery).FirstOrDefault();
+            var percent = row is null ? null : GetDouble(row, "PercentProcessorTime");
+            if (percent is >= 0 and <= 100)
+                return percent;
         }
-        catch (ManagementException)
+        catch (ManagementException ex)
+            when (!CollectionFailure.IsCredentialRejection(CollectionFailure.GetCode(ex)))
         {
-            // Some targets do not expose formatted counters.
-            // Fall back to Win32_Processor below.
+            unavailable = $"Formatted _Total: {CollectionFailure.Describe(ex)}";
         }
-
-        if (metrics.CpuPercent is >= 0 and <= 100)
-        {
-            return;
-        }
-
-        metrics.CpuPercent = null;
 
         const string fallbackCpuQuery =
             "SELECT LoadPercentage, NumberOfLogicalProcessors " +
             "FROM Win32_Processor";
 
-        var processors = Query(
-            scope,
-            fallbackCpuQuery);
-
+        var processors = Query(scope, fallbackCpuQuery);
         double weightedLoad = 0;
         double totalLogicalProcessors = 0;
 
         foreach (var processor in processors)
         {
-            var loadPercentage =
-                GetDouble(processor, "LoadPercentage");
+            var load = GetDouble(processor, "LoadPercentage");
+            var count = GetDouble(processor, "NumberOfLogicalProcessors");
 
-            var logicalProcessors =
-                GetDouble(processor, "NumberOfLogicalProcessors");
-
-            if (loadPercentage is not (>= 0 and <= 100) ||
-                logicalProcessors is not > 0)
+            if (load is not (>= 0 and <= 100))
             {
-                throw new InvalidDataException(
-                    "Processor load or logical processor count is unavailable.");
+                unavailable += " Processor fallback: invalid or missing LoadPercentage.";
+                return null;
+            }
+            if (count is not > 0)
+            {
+                unavailable += " Processor fallback: invalid or missing NumberOfLogicalProcessors.";
+                return null;
             }
 
-            // Weight the load by logical processor count so systems
-            // with multiple CPU packages are represented correctly.
-            weightedLoad +=
-                loadPercentage.Value *
-                logicalProcessors.Value;
-
-            totalLogicalProcessors +=
-                logicalProcessors.Value;
+            weightedLoad += load.Value * count.Value;
+            totalLogicalProcessors += count.Value;
         }
 
         if (totalLogicalProcessors == 0)
         {
-            throw new InvalidDataException(
-                "No CPU reading returned.");
+            unavailable += " Processor fallback: no rows.";
+            return null;
         }
 
-        metrics.CpuPercent =
-            weightedLoad / totalLogicalProcessors;
+        return weightedLoad / totalLogicalProcessors;
     }
 
     private static void CollectMemory(
