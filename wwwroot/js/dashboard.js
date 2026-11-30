@@ -31,6 +31,7 @@
   let isStartingWarningSound = false;
   let currentDiagnostics = new Map();
   let refreshFailure = null;
+  let pingLogAnimationStartTime = null;
 
   function getUsageState(percent) {
     if (!Number.isFinite(percent)) {
@@ -111,6 +112,7 @@
     dashboardContent
       .querySelectorAll(".server-card")
       .forEach(updateGaugeColors);
+    synchronizePingLogAnimations();
     updateWarningSound();
     refreshTimerId = setTimeout(refreshDashboard, REFRESH_INTERVAL_MS);
   }
@@ -314,9 +316,9 @@
       currentHeading.innerHTML = incomingHeading.innerHTML;
     }
 
-    // Replay every visible ping log in the same dashboard update, even when
-    // the saved entries are unchanged. This changes presentation, not ping data.
-    if (currentPingLog) {
+    // New readings update immediately, while identical lists retain their nodes.
+    // New list animations will join the shared timeline after the card update.
+    if (currentPingLog && !currentPingLog.isEqualNode(incomingPingLog)) {
       currentPingLog.replaceWith(incomingPingLog);
     }
 
@@ -373,11 +375,32 @@
     currentCenterLabel.textContent = incomingCenterLabel.textContent;
   }
 
+  function synchronizePingLogAnimations() {
+    // CSS owns the repeating cycle; align newly rendered rows to one page clock.
+    // No animation timer, deferred readings or extra network requests.
+    if (pingLogAnimationStartTime === null) {
+      pingLogAnimationStartTime = document.timeline.currentTime;
+    }
+    if (pingLogAnimationStartTime === null) {
+      return;
+    }
+
+    for (const row of dashboardContent.querySelectorAll(".ping-log > li:not(.ping-log-empty)")) {
+      for (const animation of row.getAnimations()) {
+        if (animation.startTime !== pingLogAnimationStartTime) {
+          animation.startTime = pingLogAnimationStartTime;
+        }
+      }
+    }
+  }
+
   function updateDashboard(incomingResponse) {
     const currentResponse = dashboardContent.querySelector("[data-card-response]");
     logDiagnostics(incomingResponse);
     currentResponse.dataset.diagnostics = incomingResponse.dataset.diagnostics;
     updateServerCards(currentResponse, incomingResponse);
+    dashboardContent.classList.remove("ping-log-refresh-failed");
+    synchronizePingLogAnimations();
     updateDonutGuides();
     updateWarningSound();
   }
@@ -411,6 +434,8 @@
   }
 
   function logRefreshError(error, timedOut) {
+    // Keep the last saved readings visible rather than flashing through a failure.
+    dashboardContent.classList.add("ping-log-refresh-failed");
     const message = timedOut
       ? "Refresh exceeded " + REFRESH_TIMEOUT_MS + " ms."
       : error instanceof Error ? error.name + ": " + error.message : "Refresh failed.";
