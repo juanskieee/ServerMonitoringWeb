@@ -3,14 +3,14 @@
     "ServerId": "srv09",
     "ServerName": "RAIS_SERVER_INTRANET",
     "IpAddress": "10.27.1.192",
-    "ConfigurationRevision": "25608BFE56AF998997D5471F9EAF944EBF88486DC7D02E967587305D7412617E",
+    "ConfigurationRevision": "C79E9A4948BB848F45AD4B3F5EA558E0051DC43EE770A6CC432511437D23A9A5",
     "IsOnline": true,
-    "CpuPercent": 13,
-    "RamPercent": 32.29313499857827,
+    "CpuPercent": 21,
+    "RamPercent": 29.120860689775608,
     "Disks": [
       {
         "Name": "C:",
-        "FreeGb": 24.70807552,
+        "FreeGb": 24.711958528,
         "SizeGb": 548.968329216
       },
       {
@@ -19,19 +19,19 @@
         "SizeGb": 1099.492749312
       }
     ],
-    "ResponseTimeMs": 1,
-    "LastPingUtc": "2026-11-30T05:54:37.0981479+00:00",
-    "LastMetricsUtc": "2026-11-30T05:54:35.5472622+00:00",
+    "ResponseTimeMs": 3,
+    "LastPingUtc": "2026-11-30T11:11:01.4356562+00:00",
+    "LastMetricsUtc": "2026-11-30T11:10:50.7321125+00:00",
     "PingLog": [
       {
-        "CheckedUtc": "2026-11-30T05:54:37.0981479+00:00",
+        "CheckedUtc": "2026-11-30T11:11:01.4356562+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 1
+        "ResponseTimeMs": 3
       },
       {
-        "CheckedUtc": "2026-11-30T05:54:35.1094633+00:00",
+        "CheckedUtc": "2026-11-30T11:10:59.4309126+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 1
+        "ResponseTimeMs": 2
       }
     ],
     "CollectionWarning": null,
@@ -41,35 +41,35 @@
     "ServerId": "srv04",
     "ServerName": "APCSPRO_SERVER",
     "IpAddress": "10.27.35.222",
-    "ConfigurationRevision": "47035400C90EA7DAD4675A2D76F7C91CA534C91EB62CFF2E817D08461927DAFA",
+    "ConfigurationRevision": "B2F187F56017E9C5B6BCE89BDF40E0349A28B61F3A2A6E15379EC81F05092F8D",
     "IsOnline": true,
-    "CpuPercent": 59,
-    "RamPercent": 67.79821357369649,
+    "CpuPercent": 37,
+    "RamPercent": 67.78996028846576,
     "Disks": [
       {
         "Name": "C:",
-        "FreeGb": 1009.962962944,
+        "FreeGb": 1009.963319296,
         "SizeGb": 1098.917081088
       },
       {
         "Name": "E:",
-        "FreeGb": 4705.331838976,
+        "FreeGb": 4705.324732416,
         "SizeGb": 8795.956703232
       }
     ],
-    "ResponseTimeMs": 5,
-    "LastPingUtc": "2026-11-30T05:54:38.0903511+00:00",
-    "LastMetricsUtc": "2026-11-30T05:54:26.860694+00:00",
+    "ResponseTimeMs": 4,
+    "LastPingUtc": "2026-11-30T11:11:01.4348599+00:00",
+    "LastMetricsUtc": "2026-11-30T11:10:59.1352331+00:00",
     "PingLog": [
       {
-        "CheckedUtc": "2026-11-30T05:54:38.0903511+00:00",
+        "CheckedUtc": "2026-11-30T11:11:01.4348599+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 5
+        "ResponseTimeMs": 4
       },
       {
-        "CheckedUtc": "2026-11-30T05:54:36.0784857+00:00",
+        "CheckedUtc": "2026-11-30T11:10:59.4314278+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 1
+        "ResponseTimeMs": 3
       }
     ],
     "CollectionWarning": null,
@@ -79,35 +79,35 @@
     "ServerId": "srv05",
     "ServerName": "VARIOUS_APP_SERVER",
     "IpAddress": "10.27.35.73",
-    "ConfigurationRevision": "1443826EC21305FA6B65EB346806113B9242911B4436275D49A68E4A2E85E845",
+    "ConfigurationRevision": "AE8EBC892A299332E9BDEFC7774DE6C4BF67E3A1E8227BA64AA467792278ED09",
     "IsOnline": true,
-    "CpuPercent": 3.5,
-    "RamPercent": 40.34929313227634,
+    "CpuPercent": 7,
+    "RamPercent": 45.78820680931062,
     "Disks": [
       {
         "Name": "C:",
-        "FreeGb": 812.469559296,
+        "FreeGb": 812.464705536,
         "SizeGb": 1098.916032512
       },
       {
         "Name": "E:",
-        "FreeGb": 6026.553769984,
+        "FreeGb": 6026.434830336,
         "SizeGb": 9895.468331008
       }
     ],
-    "ResponseTimeMs": 2,
-    "LastPingUtc": "2026-11-30T05:54:38.0907476+00:00",
-    "LastMetricsUtc": "2026-11-30T05:54:31.6090314+00:00",
+    "ResponseTimeMs": 4,
+    "LastPingUtc": "2026-11-30T11:11:02.434625+00:00",
+    "LastMetricsUtc": "2026-11-30T11:10:49.0097037+00:00",
     "PingLog": [
       {
-        "CheckedUtc": "2026-11-30T05:54:38.0907476+00:00",
+        "CheckedUtc": "2026-11-30T11:11:02.434625+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 2
+        "ResponseTimeMs": 4
       },
       {
-        "CheckedUtc": "2026-11-30T05:54:36.0791671+00:00",
+        "CheckedUtc": "2026-11-30T11:11:00.4358156+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 2
+        "ResponseTimeMs": 6
       }
     ],
     "CollectionWarning": null,
@@ -116,55 +116,66 @@
   "srv03": {
     "ServerId": "srv03",
     "ServerName": "RAIS_SERVER_MACHINE",
-    "IpAddress": "",
-    "ConfigurationRevision": "9C8409A82234657854C0A7754B7F7F6AD5BF14EB6459A2D541F6321155F2A814",
-    "IsOnline": false,
-    "CpuPercent": null,
-    "RamPercent": null,
-    "Disks": [],
-    "ResponseTimeMs": null,
-    "LastPingUtc": "2026-11-30T03:33:57.6666563+00:00",
-    "LastMetricsUtc": null,
-    "PingLog": [
+    "IpAddress": "10.27.1.192",
+    "ConfigurationRevision": "7030651E16279EC7B3218C86B86A778FA8EEE0B96B2DD4FBD65917BDD67873A7",
+    "IsOnline": true,
+    "CpuPercent": 3,
+    "RamPercent": 29.879693922048972,
+    "Disks": [
       {
-        "CheckedUtc": "2026-11-30T03:33:57.6666563+00:00",
-        "IsOnline": false,
-        "ResponseTimeMs": null
+        "Name": "C:",
+        "FreeGb": 24.845398016,
+        "SizeGb": 548.968329216
       },
       {
-        "CheckedUtc": "2026-11-30T03:33:55.6684073+00:00",
-        "IsOnline": false,
-        "ResponseTimeMs": null
+        "Name": "E:",
+        "FreeGb": 499.355152384,
+        "SizeGb": 1099.492749312
+      }
+    ],
+    "ResponseTimeMs": 2,
+    "LastPingUtc": "2026-11-30T09:05:48.0114905+00:00",
+    "LastMetricsUtc": "2026-11-30T09:05:42.383278+00:00",
+    "PingLog": [
+      {
+        "CheckedUtc": "2026-11-30T09:05:48.0114905+00:00",
+        "IsOnline": true,
+        "ResponseTimeMs": 2
+      },
+      {
+        "CheckedUtc": "2026-11-30T09:05:45.5036165+00:00",
+        "IsOnline": true,
+        "ResponseTimeMs": 2
       }
     ],
     "CollectionWarning": null,
-    "Status": "Offline"
+    "Status": "Online"
   },
   "srv07": {
     "ServerId": "srv07",
     "ServerName": "RAIS_DATABASE_MACHINE",
-    "IpAddress": "",
-    "ConfigurationRevision": "4CC0B1C52FBB717EC50BA89DC06DB6A6CC5E8963DC20168A80916A428A13B1EF",
+    "IpAddress": "172.26.220.154",
+    "ConfigurationRevision": "79DA0250D11EB4863F35F64650E17470EFE8062EF120A500A7BBDF1227F5BC4E",
     "IsOnline": false,
     "CpuPercent": null,
     "RamPercent": null,
     "Disks": [],
     "ResponseTimeMs": null,
-    "LastPingUtc": "2026-11-30T03:33:45.6608269+00:00",
+    "LastPingUtc": "2026-11-30T09:05:49.0020844+00:00",
     "LastMetricsUtc": null,
     "PingLog": [
       {
-        "CheckedUtc": "2026-11-30T03:33:45.6608269+00:00",
+        "CheckedUtc": "2026-11-30T09:05:49.0020844+00:00",
         "IsOnline": false,
         "ResponseTimeMs": null
       },
       {
-        "CheckedUtc": "2026-11-30T03:33:43.663833+00:00",
+        "CheckedUtc": "2026-11-30T09:05:46.5049025+00:00",
         "IsOnline": false,
         "ResponseTimeMs": null
       }
     ],
-    "CollectionWarning": null,
+    "CollectionWarning": "WMI remote connection (configured credentials): COMException, 0x800706BA: RPC server unavailable.",
     "Status": "Offline"
   },
   "srv02": {
@@ -173,33 +184,33 @@
     "IpAddress": "10.27.32.233",
     "ConfigurationRevision": "329085ACF27D16AFE885FDC08E3F5E4C0EF89F5A8D05A93C7DFED6358371DE00",
     "IsOnline": true,
-    "CpuPercent": 29,
-    "RamPercent": 59.75272441929807,
+    "CpuPercent": 26,
+    "RamPercent": 59.78319469437646,
     "Disks": [
       {
         "Name": "C:",
-        "FreeGb": 31.737389056,
+        "FreeGb": 30.32754176,
         "SizeGb": 107.005079552
       },
       {
         "Name": "E:",
-        "FreeGb": 3366.078824448,
+        "FreeGb": 3366.042640384,
         "SizeGb": 4397.910192128
       }
     ],
-    "ResponseTimeMs": 2,
-    "LastPingUtc": "2026-11-30T05:54:38.0903489+00:00",
-    "LastMetricsUtc": "2026-11-30T05:54:26.681765+00:00",
+    "ResponseTimeMs": 3,
+    "LastPingUtc": "2026-11-30T11:11:01.4348582+00:00",
+    "LastMetricsUtc": "2026-11-30T11:10:55.2371333+00:00",
     "PingLog": [
       {
-        "CheckedUtc": "2026-11-30T05:54:38.0903489+00:00",
+        "CheckedUtc": "2026-11-30T11:11:01.4348582+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 2
+        "ResponseTimeMs": 3
       },
       {
-        "CheckedUtc": "2026-11-30T05:54:36.0784858+00:00",
+        "CheckedUtc": "2026-11-30T11:10:59.4306442+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 1
+        "ResponseTimeMs": 4
       }
     ],
     "CollectionWarning": null,
@@ -211,33 +222,33 @@
     "IpAddress": "10.27.32.239",
     "ConfigurationRevision": "DE78E70428AFC0BB10E9234501055F7F2BC491A49C934F7B78F4DB36B90CDF1A",
     "IsOnline": true,
-    "CpuPercent": 49,
-    "RamPercent": 66.6219421565924,
+    "CpuPercent": 26,
+    "RamPercent": 51.2304191161529,
     "Disks": [
       {
         "Name": "C:",
-        "FreeGb": 78.942912512,
+        "FreeGb": 78.899146752,
         "SizeGb": 321.752395776
       },
       {
         "Name": "E:",
-        "FreeGb": 1047.312789504,
+        "FreeGb": 1047.28653824,
         "SizeGb": 2199.020105728
       }
     ],
-    "ResponseTimeMs": 1,
-    "LastPingUtc": "2026-11-30T05:54:36.0784857+00:00",
-    "LastMetricsUtc": "2026-11-30T05:54:26.7645855+00:00",
+    "ResponseTimeMs": 3,
+    "LastPingUtc": "2026-11-30T11:11:01.4348076+00:00",
+    "LastMetricsUtc": "2026-11-30T11:10:55.3599952+00:00",
     "PingLog": [
       {
-        "CheckedUtc": "2026-11-30T05:54:36.0784857+00:00",
+        "CheckedUtc": "2026-11-30T11:11:01.4348076+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 1
+        "ResponseTimeMs": 3
       },
       {
-        "CheckedUtc": "2026-11-30T05:54:34.078258+00:00",
+        "CheckedUtc": "2026-11-30T11:10:59.430656+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 1
+        "ResponseTimeMs": 4
       }
     ],
     "CollectionWarning": null,
@@ -247,14 +258,14 @@
     "ServerId": "srv06",
     "ServerName": "ALPS_SERVER",
     "IpAddress": "10.27.32.155",
-    "ConfigurationRevision": "2A799ECD3D77BD7FC584896877D76DAD036139CE1B7DBB06655F8BBF15BE62D4",
+    "ConfigurationRevision": "A31F9D89FD25395AA93323FDAC46C1DCEDC02391E441AC623E6D960D6D04E049",
     "IsOnline": true,
-    "CpuPercent": 3,
-    "RamPercent": 10.175373887849501,
+    "CpuPercent": 11,
+    "RamPercent": 10.247901943594535,
     "Disks": [
       {
         "Name": "C:",
-        "FreeGb": 300.0580096,
+        "FreeGb": 300.047454208,
         "SizeGb": 321.753444352
       },
       {
@@ -268,19 +279,19 @@
         "SizeGb": 0.04044288
       }
     ],
-    "ResponseTimeMs": 2,
-    "LastPingUtc": "2026-11-30T05:54:37.0769461+00:00",
-    "LastMetricsUtc": "2026-11-30T05:54:34.2088803+00:00",
+    "ResponseTimeMs": 3,
+    "LastPingUtc": "2026-11-30T11:11:02.4353982+00:00",
+    "LastMetricsUtc": "2026-11-30T11:11:02.9709979+00:00",
     "PingLog": [
       {
-        "CheckedUtc": "2026-11-30T05:54:37.0769461+00:00",
+        "CheckedUtc": "2026-11-30T11:11:02.4353982+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 2
+        "ResponseTimeMs": 3
       },
       {
-        "CheckedUtc": "2026-11-30T05:54:35.0786112+00:00",
+        "CheckedUtc": "2026-11-30T11:11:00.4360124+00:00",
         "IsOnline": true,
-        "ResponseTimeMs": 2
+        "ResponseTimeMs": 1
       }
     ],
     "CollectionWarning": null,

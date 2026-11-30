@@ -9,12 +9,18 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+	  <Content Include="Logs\latest.json" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<PackageReference Include="System.Management" Version="8.0.0" />
 		<Content Update="servers.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
 	</ItemGroup>
 
 	<ItemGroup>
-		<Folder Include="Logs\" />
+	  <None Include="Logs\collector.lock" />
+	  <None Include="Logs\History\2026-11-25.metrics.csv" />
+	  <None Include="Logs\History\2026-11-30.metrics.csv" />
 	</ItemGroup>
 
 </Project>

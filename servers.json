@@ -1,0 +1,99 @@
+{
+  "Servers": [
+    {
+      "Id": "srv01",
+      "Name": "APCSDBSERVER_1",
+      "IpAddresses": [
+        "10.20.10.252",
+        "10.27.32.239"
+      ],
+      "ComputerName": "APCS-SERVER-WEB",
+      "Enabled": true,
+      "Username": "APCS-SERVER-WEB\\Administrator",
+      "Password": "Nas2023@xYz!9kL"
+    },
+    {
+      "Id": "srv02",
+      "Name": "APCSDBSERVER_2",
+      "IpAddresses": [
+        "10.20.10.253",
+        "10.27.32.233"
+      ],
+      "ComputerName": "APCS-SERVER-SV",
+      "Enabled": true,
+      "Username": "APCS-SERVER-SV\\Administrator",
+      "Password": "s3lc0n@dm!n"
+    },
+    {
+      "Id": "srv03",
+      "Name": "RAIS_SERVER_MACHINE",
+      "IpAddresses": [
+        "172.26.220.153"
+      ],
+      "ComputerName": "",
+      "Enabled": false,
+      "Username": "",
+      "Password": ""
+    },
+    {
+      "Id": "srv09",
+      "Name": "RAIS_SERVER_INTRANET",
+      "IpAddresses": [
+        "10.27.1.192",
+        "172.26.220.153"
+      ],
+      "ComputerName": "UPSVLSI8C.REPI.LOCAL",
+      "Enabled": true,
+      "Username": "REPI\\operation",
+      "Password": "0PER@TION"
+    },
+    {
+      "Id": "srv07",
+      "Name": "RAIS_DATABASE_MACHINE",
+      "IpAddresses": [
+        "10.27.1.193",
+        "172.26.220.154"
+      ],
+      "ComputerName": "UPSVLSI8D",
+      "Enabled": false,
+      "Username": "",
+      "Password": ""
+    },
+    {
+      "Id": "srv04",
+      "Name": "APCSPRO_SERVER",
+      "IpAddresses": [
+        "10.27.35.222",
+        "172.26.220.152"
+      ],
+      "ComputerName": "APCSPRO-DB",
+      "Enabled": true,
+      "Username": "REPI\\Administrator",
+      "Password": "@p($Pr0*r3p!"
+    },
+    {
+      "Id": "srv05",
+      "Name": "VARIOUS_APP_SERVER",
+      "IpAddresses": [
+        "10.27.35.73",
+        "172.26.220.59"
+      ],
+      "ComputerName": "APCSPRO-SERVER-DB",
+      "Enabled": true,
+      "Username": "REPI\\Administrator",
+      "Password": "@p($Pr0*r3p!"
+    },
+    {
+      "Id": "srv06",
+      "Name": "ALPS_SERVER",
+      "IpAddresses": [
+        "10.27.32.155",
+        "172.26.220.55"
+      ],
+      "ComputerName": "ALPS3",
+      "Enabled": true,
+      "Username": "REPI\\Administrator",
+      "Password": "@Lp$s3rv3r"
+    }
+  ]
+}

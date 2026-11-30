@@ -8,6 +8,5 @@ artifacts/
 *.db-shm
 *.db-wal
 credentials.dat
-/servers.json
 collector.lock
 logs/
