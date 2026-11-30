@@ -664,10 +664,11 @@ The ping log displays:
 
 - Up to two entries, with space reserved for both rows
 - Newest first
-- On initial load and each successful dashboard refresh: first row immediately,
-  second after 450ms, both hidden at 900ms. If the next refresh is delayed or
-  fails, both return at 1200ms. All displayed logs restart together on the same
-  dashboard update. Reduced-motion mode disables the flash.
+- All displayed logs share a repeating 5000ms flash: first row immediately,
+  second after 2000ms, both hidden at 4500ms, next cycle at 5000ms.
+  New results join the current phase without restarting it. If a dashboard
+  refresh fails, last saved readings stay visible until recovery.
+  Reduced-motion mode disables the flash.
 - Dashboard refresh interval: 1000ms; the visual effect does not delay requests
 - Collection interval: 1.5 seconds by default; it does not control the animation
 
@@ -685,9 +686,9 @@ Rules:
 
 - Refreshing the page does not generate ping data.
 - Refreshing the page does not append history.
-- New stored entries appear only after completed ping checks. Every successful
-  refresh replays the displayed pair, even if unchanged; saved timestamps and
-  readings remain truthful.
+- New stored entries appear only after completed ping checks. New values render
+  on successful dashboard refreshes; unchanged pairs continue the shared visual
+  cycle. Saved timestamps and readings remain truthful.
 - Missing history displays static placeholders; paused/checking cards omit the log.
 
 ---
