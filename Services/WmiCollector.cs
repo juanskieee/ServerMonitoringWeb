@@ -21,13 +21,14 @@ internal static class WmiCollector
         {
             ManagementScope scope;
 
-            // Determine locality from the selected address, not hostname metadata.
-            // Interface enumeration is local; it sends no network probes.
-            var target = IPAddress.Parse(ipAddress);
-            var localAddresses = NetworkInterface.GetAllNetworkInterfaces()
-                .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
-                .Select(address => address.Address);
-            var isLocal = IsLocalAddress(target, localAddresses);
+            // A configured WMI hostname uses the explicit remote credentials.
+            // Without it, retain IP-based local detection.
+            var isLocal = server.WmiHostName is null &&
+                IsLocalAddress(
+                    IPAddress.Parse(ipAddress),
+                    NetworkInterface.GetAllNetworkInterfaces()
+                        .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
+                        .Select(address => address.Address));
 
             if (isLocal)
             {
@@ -37,7 +38,9 @@ internal static class WmiCollector
             }
             else
             {
-                stage = "WMI remote connection (configured credentials)";
+                stage = server.WmiHostName is null
+                    ? "WMI remote connection (configured credentials)"
+                    : "WMI remote hostname connection (configured credentials)";
                 var options = new ConnectionOptions
                 {
                     Username = server.Username,
@@ -48,7 +51,7 @@ internal static class WmiCollector
                 };
 
                 scope = new ManagementScope(
-                    $@"\\{ipAddress}\root\cimv2",
+                    $@"\\{server.WmiHostName ?? ipAddress}\root\cimv2",
                     options);
             }
 

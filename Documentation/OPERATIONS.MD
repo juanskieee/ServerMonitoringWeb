@@ -330,8 +330,8 @@ Collection behavior:
 
 1. All configured IPs are pinged concurrently.
 2. The first successful IP wins according to inventory order.
-3. Metrics prefer the winning IP.
-4. Additional IPs may be attempted when no usable metric data is returned.
+3. With `WmiHostName` omitted, metrics prefer the winning IP and may try additional IPs when no usable metrics are returned.
+4. With `WmiHostName` set, metrics make one connection attempt to that name per eligible collection cycle.
 
 WMI may run even when ping fails.
 
@@ -343,8 +343,16 @@ WMI may run even when ping fails.
 
 It is not required for connectivity.
 
+## WmiHostName
+
+For a remote server, set the optional `WmiHostName` to its verified DNS hostname
+from the monitoring host, for example `"WmiHostName": "server01.example.com"`.
+The app uses the configured WMI credentials and packet privacy. Keep
+`IpAddresses` for ping. Remove `WmiHostName` to restore WMI by IP. Inventory
+changes apply on the next collection cycle.
+
 The supported inventory fields are Id, Name, IpAddresses, ComputerName,
-Username, Password and Enabled. Unknown fields are rejected. Preserve existing
+WmiHostName, Username, Password and Enabled. Unknown fields are rejected. Preserve existing
 server IDs; ordering uses the IDs in the inventory.
 
 ---

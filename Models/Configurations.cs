@@ -259,6 +259,15 @@ public sealed class InventoryConfiguration
             errors.Add($"{serverLabel}: ComputerName must be a hostname, a DNS name, or blank.");
         }
 
+        var wmiHostName = server.WmiHostName;
+        if (wmiHostName is not null &&
+            (wmiHostName.Length > 253 ||
+             wmiHostName.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-' && c != '.') ||
+             Uri.CheckHostName(wmiHostName) != UriHostNameType.Dns))
+        {
+            errors.Add($"{serverLabel}: WmiHostName must be a DNS hostname when supplied.");
+        }
+
         // Supplied usernames cannot contain control characters such as tabs or newlines.
         // Passwords are left untouched, including whitespace.
         var username = server.Username;

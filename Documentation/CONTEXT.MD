@@ -136,8 +136,12 @@ Default structure:
   Synchronous Windows process start/kill and remote-provider cancellation are not
   guaranteed by that deadline. If direct child exit cannot be confirmed, further
   launches are suspended until host restart. No kill-on-parent-exit ownership exists.
-- Local WMI uses the selected normalized IP against local interface addresses or
-  loopback, not ComputerName. One Connect call is made. If the existing formatted
+- Optional `WmiHostName` selects one remote WMI attempt by DNS name per eligible
+  details cycle, using the configured credentials and packet privacy.
+  Ping continues to use inventory IPs. With the field absent, WMI retains
+  its IP ordering and fallback, and local WMI is determined by comparing the
+  selected normalized IP to local interfaces or loopback. One Connect call is
+  made per attempt. If the existing formatted
   CPU counter and weighted processor fallback return invalid/missing data for a
   confirmed local target, the same child samples Windows GetSystemTimes twice
   500ms apart, for a single active processor group only. This uses kernel+user
@@ -149,8 +153,8 @@ Default structure:
   Explicit WMI credential
   rejection/lockout suspends that inventory entry until revision changes, it is
   disabled/removed, or the host restarts. Other unsuccessful details attempts get
-  a cooldown of max(30 seconds, configured details interval); alternate IPs remain
-  available. State is in-memory and per entry, not per shared account.
+  a cooldown of max(30 seconds, configured details interval). Alternate IPs
+  remain available when WMI uses IPs. State is in-memory and per entry, not per shared account.
 - LastMetricsUtc is nullable and preserves the most recent usable metrics time;
   old JSON remains readable. Browser-console diagnostics flag stale saved ping/metrics,
   unknown metric age and unavailable metrics on credentialed online entries.
