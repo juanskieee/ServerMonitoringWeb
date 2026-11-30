@@ -1,6 +1,6 @@
 # Project Context
 
-Updated: November 30, 2026 (Asia/Taipei).
+Updated: November 30, 2026 (UTC+08:00). Source reviewed: `5d1762c`.
 
 See `AGENTS.md` for development rules and `OPERATIONS.MD` for setup and troubleshooting. This document describes the current implementation and serves as the primary technical reference.
 
@@ -10,8 +10,8 @@ See `AGENTS.md` for development rules and `OPERATIONS.MD` for setup and troubles
 
 - One Windows .NET 8 application hosts both Razor Pages and the monitoring worker.
   Stopping or recycling the application stops monitoring; closing the browser does not.
-  The host does not launch a browser or depend on browser heartbeats. The internal
-  one-shot WMI collector and its separate metrics timeout remain unchanged.
+  Resource collection uses an internal one-shot WMI child process. There is no
+  separate monitoring service or agent.
 
 - `servers.json` in the content root is the only inventory source.
   The worker loads it every collection cycle and the dashboard loads it every request.
@@ -41,9 +41,6 @@ See `AGENTS.md` for development rules and `OPERATIONS.MD` for setup and troubles
 - `Models/Configurations.cs` contains `MonitoringOptions`, `MonitoringConfiguration`, and
   `InventoryConfiguration`. Path resolution is defined in `Services/DataPaths.cs`.
 - `PingIntervalSeconds` supports fractional seconds from 1 through 3600 and defaults to 1 second, matching appsettings.json. The existing PeriodicTimer uses that value directly; slow batches still coalesce missed ticks. Metrics remain 10s, per-address metrics timeout 20s, and dashboard polling 3000ms. Settings are read at startup.
-- Visual Studio's JSON editor may request the external SchemaStore appsettings schema.
-  Schema download failures are editor diagnostics; monitoring settings are validated
-  independently at application startup. See `OPERATIONS.MD` for the editor setting.
 - Inventory validation uses separate helpers for identity, IP addresses, and optional fields.
   Errors retain their validation order, and non-null entries remain available for display
   even when invalid. Callers check `IsValid` before monitoring or rendering server cards.
@@ -102,22 +99,34 @@ Default structure:
   ping cycle. `HistoryRetentionDays` includes today and applies to dated event CSVs,
   old daily CSVs, and preserved legacy CSVs.
 - Existing monitoring files are not automatically migrated from the previous location.
-- Latest reported developer verification before the browser diagnostic change
-  (November 30, 2026, PR #20): the operator reported a successful .NET 8 solution
-  build (2.4 seconds), 26/26 offline checks passed and no CA1416 warnings in
-  [Issue #17](https://github.com/juanskieee/ServerMonitoringWeb/issues/17#issuecomment-7265972494).
-  The operator subsequently verified the IIS host and successful writer-lease acquisition after a scoped data-directory ACL correction. Remaining WMI access denials and a CPU-provider warning are unresolved. The local CPU fallback and updated configuration defaults have synthetic regression checks; the new build, checks and deployed CPU reading still need operator validation. The active inventory is private; the fallback is conditional on the selected address actually being local. No live probes were performed for this change.
+## Current verification and open issues
+
+- The agent pilot was reverted; the current application is WMI-only. The cleanup
+  commit removed the separate offline regression project. Historical passing checks
+  do not establish a successful build of the latest commit.
+- The operator confirmed IIS acquired the writer lease after a scoped data-directory
+  permission correction. The local CPU fallback is retained; the operator reported
+  only the four remote WMI failures remained.
+- Four targets returned access denied during production remote WMI connection.
+  For one affected target, a standalone interactive WMI connection from the
+  production host failed on both configured addresses. The laptop succeeded on
+  one of those addresses and returned RPC unavailable on the other. This
+  reproduces the denial outside IIS; it does not establish its exact cause.
+  Actual password equality, effective authentication policy and the approved
+  network path remain unverified. Do not treat access denied as proof of a bad
+  password or change shared IIS/WMI/DCOM settings on that basis.
+- Current deployment and unattended reliability remain operator-validated.
+  No live probes or build were performed for this documentation cleanup.
+  See Issue #17 for private operational follow-up; do not post raw internal data.
 
 ---
 
 # Production Safety and Known Limits
 
-- The updated source/configuration audit in `PRODUCTION-SAFETY-AUDIT.MD`
-  reviews the restored application after PR #15, current ten-second details cadence,
-  three-second dashboard refresh, outage-only history and daily retention. It makes
-  no application/configuration changes; no new build, production tests or resource
-  measurements were performed. The current production inventory and effective
-  deployment controls are not available for verification.
+- `PRODUCTION-SAFETY-AUDIT.MD` retains the prior source-based risk assessment,
+  not a new production approval. Actual inventory, deployment controls and
+  resource use must be verified by the operator.
+
 - Ping and details use separate awaited batches, each with concurrency four under
   current settings. Slow cycles reduce cadence rather than queue unlimited batches.
 - The one-shot collector uses redirected UTF-8 streams, explicit invalid-input exit
@@ -133,8 +142,11 @@ Default structure:
   confirmed local target, the same child samples Windows GetSystemTimes twice
   500ms apart, for a single active processor group only. This uses kernel+user
   minus idle deltas; it does not use the process CPU or assume 0%. Remote targets
-  never use host CPU. Missing/invalid data retains N/A and safe source-specific
-  diagnostics; credential rejection from the formatted query is not swallowed. Explicit WMI credential
+  never use host CPU. The local fallback requires the WMI connection to succeed
+  and the WMI CPU method to return no usable value; a thrown exception from the
+  processor fallback query can bypass it. Missing/invalid readings retain N/A;
+  explicit credential rejection from the formatted query is not swallowed.
+  Explicit WMI credential
   rejection/lockout suspends that inventory entry until revision changes, it is
   disabled/removed, or the host restarts. Other unsuccessful details attempts get
   a cooldown of max(30 seconds, configured details interval); alternate IPs remain
@@ -161,18 +173,15 @@ Default structure:
   a safe browser-console startup diagnostic; the worker does not collect until ready. It
   never repairs/overwrites malformed JSON automatically. An older binary or a
   different data root can still duplicate polling; retain one-instance operations.
-- Offline regression checks live under Tests/ and are excluded from the main
-  application's default build/publish content. Keep the test sources in Git for
-  future regressions; the test project is not needed at runtime. The operator's
-  PR #20 build and 26/26 passing checks are recorded above; production verification
-  remains pending.
+- No standalone regression test project is present in the current tree.
+  Development build verification and authorized runtime checks remain required.
 - Dashboard access has no application-enforced authentication requirement. Production
   access control, HTTPS, private data paths, and inventory/deployment/backup ACLs must
   be supplied by the deployment. Plaintext inventory credentials are copied to
   build/publish output.
-- No ordinary unbounded task/listener/handle retention pattern was found, but 24/7
-  resource use and target-provider impact remain unmeasured. The audit rates the
-  supplied implementation 6/10 and does not approve unattended production operation.
+- Long-running resource use and target-provider impact remain unmeasured.
+  The prior audit's qualitative 6/10 judgment is not a current measured score
+  or approval for unattended production operation.
 
 ---
 
@@ -186,9 +195,8 @@ Default structure:
 - Flex and grid descendants use `min-height: 0`.
 - Server rows use `minmax(0, 1fr)` so content cannot expand the page vertically.
 
-- At 1920×1080:
-  - Eight cards display in four columns and two equal-height rows.
-  - The grid remains fixed within the viewport.
+- At 1920×1080, the layout uses four columns; with eight cards this is two
+  equal-height rows. The actual card count comes from the inventory.
 
 - Below 1280px width:
   - The dashboard uses two columns.
@@ -224,8 +232,7 @@ Default structure:
   background collector diagnostics remain in authorized server logs. Current sanitized live warnings and stage failures are also retained in memory by loop/entry, cleared on recovery and pruned for disabled/removed entries; this is not a historical log stream. Browser
   console data is accessible to anyone who can load the dashboard; hiding a
   message from the layout is not access control.
-- Server cards, connectivity states, gauges, ping logs and audio remain unchanged.
-  If refresh fails, the previous cards remain until refresh succeeds; consult
+- If refresh fails, the previous cards remain until refresh succeeds; consult
   the console rather than assuming the displayed data is current.
 
 ---
@@ -310,8 +317,7 @@ Spacing between sections is controlled by:
   identity, connectivity status, and any real online ping time remain visible.
 - Every error card shows the icon/message and ping log. No error card renders a
   donut, resource labels, or drive information, including servers with credentials
-  and saved metrics. Credential-dependent error presentation and red alert-ring
-  rendering have been removed. Error status/audio still depend exclusively on failed
+  and saved metrics. Error status/audio depend exclusively on failed
   ping. Recovery without metrics shows Online/Metrics Unavailable; usable metrics
   restore the active layout. Missing credentials alone never cause Error.
 - Paused/checking content spans both body rows. Online Metrics Unavailable and
@@ -329,13 +335,7 @@ Spacing between sections is controlled by:
   the current theme outside the keyframes, so active errors adapt immediately to
   a theme switch without retaining colors from the previous theme.
   All three stay synchronized through refreshes. Reduced motion keeps alerts static.
-- Verification: one `dotnet build ServerMonitoringWeb.sln --no-restore`, JavaScript
-  syntax validation, and source inspection cover the unified error presentation.
-  Theme refinements use focused palette/contrast checks and source inspection of
-  the numeric-only blink keyframes and theme-dependent color declarations;
-  no rebuild is needed for CSS and a static SVG stroke-value change.
-  Browser layout and live monitoring remain user-validated; no application,
-  collector, intranet probes, or IIS checks were run.
+- Browser layout and live monitoring remain operator-validated.
 
 ## Drives
 
@@ -347,11 +347,9 @@ Spacing between sections is controlled by:
   the dashboard within the viewport.
 - On active cards, an empty list displays "Drive information unavailable" without inventing drives.
   A reported drive with missing capacity displays N/A and "Capacity unavailable".
-- The DISK gauge uses combined used capacity divided by combined total capacity
-  across drives with valid readings. Offline/paused readings remain hidden.
-- Cached results using the previous C:/D: fields show unavailable drive information
-  on otherwise active cards, or an empty state when no resource metrics are usable,
-  until the next successful metrics collection supplies the `Disks` list.
+- The DISK gauge uses the arithmetic mean of valid per-drive used percentages
+  (`ServerSnapshot.DiskUsedPercent`), not capacity-weighted utilization.
+  Offline/paused readings remain hidden.
 
 ## Ping Log
 
@@ -375,5 +373,4 @@ Spacing between sections is controlled by:
   preserve the pair; only a completed ping result advances it.
 - Ping logs are present on active/error cards and online Metrics Unavailable
   cards; paused/checking cards omit them. Browser animation timing remains
-  user-validated; refresh and collection cadence are independent. Synthetic DOM
-  branch checks cover unchanged and changed list replacement and layout transitions.
+  user-validated; refresh and collection cadence are independent.
