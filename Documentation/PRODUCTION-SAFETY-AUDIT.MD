@@ -7,13 +7,13 @@ Source baseline: `3d10301421f309b4c36b3a49abb43eab2ea381db` (merged PR #15).
 
 The current version retains one .NET 8 application, IIS hosting, read-only resource collection, separate ping/details loops and bounded per-loop concurrency. The abandoned desktop browser launcher and heartbeat shutdown have been removed. This addresses an application-controlled shutdown path, not all IIS lifetime, permission or WMI failures. The operator reported normal operation following rollback; that is useful feedback, not an independently verified soak test.
 
-Issue #17 follow-up: targeted reliability changes after the audited baseline add stage-specific diagnostics, connection rejection suspension/cooldown, IP-based locality, freshness notices, bounded child protocol/cleanup waits, exclusive writer ownership and storage startup retry. The original load tables remain nominal successful-cycle estimates. The source changes are not a new production audit or a revised safety score. No deployment settings changed; build, offline regression checks and runtime verification are pending.
+Issue #17 follow-up: targeted reliability changes after the audited baseline add stage-specific diagnostics, connection rejection suspension/cooldown, IP-based locality, freshness notices, bounded child protocol/cleanup waits, exclusive writer ownership and storage startup retry. The original load tables remain nominal successful-cycle estimates. The source changes are not a new production audit or a revised safety score. No deployment settings changed. On November 30, 2026 the operator reported a successful solution build (3.6 seconds) and 26/26 passing offline checks in [Issue #17](https://github.com/juanskieee/ServerMonitoringWeb/issues/17#issuecomment-7265876822). Four CA1416 warnings in the separate test project prompted an explicit Windows-only assembly annotation; the post-fix rerun and authorized IIS/soak validation remain pending.
 
 ## Scope and evidence limits
 
 Source/configuration review only. Reviewed startup, worker, WMI subprocess and queries, persistence, inventory models, Razor card handler, dashboard refresh, theme, project settings, publish profile and operating documentation. The active production servers.json is not available in Git. Enabled counts, address counts, credentials, target hardware, effective access, production configuration and actual load are unknown. Do not reuse the historical inventory counts from the earlier audit as current values.
 
-No build, application launch, intranet probe, remote WMI query, IIS test, security scan, load test or production change was performed for this update. Earlier build records do not validate this exact commit. No new external API/vendor documentation verification or package vulnerability assessment was performed. Examples below are calculated from repository defaults, not telemetry.
+No build, application launch, intranet probe, remote WMI query, IIS test, security scan, load test or production change was performed for this update. The later operator-reported build and offline checks validate the development version from PR #19, not the live production deployment or the subsequent annotation change. No new external API/vendor documentation verification or package vulnerability assessment was performed. Examples below are calculated from repository defaults, not telemetry.
 
 ## Architecture assessment
 
@@ -190,7 +190,7 @@ These are recommendations, not changes in this audit. Prioritize approved operat
 
 ### User-run validation needed before approval
 
-- Build the restored code on the authorized development machine and confirm the intended publish profile. Use a backup and approved maintenance/rollback plan; preserve inventory and results.
+- The operator-reported PR #19 development build and offline checks passed. Confirm the warning cleanup with a rerun and verify the intended publish profile. Use a backup and approved maintenance/rollback plan; preserve inventory and results.
 - Observe that ping and resource readings advance through IIS without a manually launched EXE. Inspect existing timestamps and logs privately; dashboard refresh alone is insufficient.
 - Confirm dedicated pool identity, read access to inventory, Modify access to DataRoot, approved WMI authorization, single writer, authentication/TLS, runtime patches and endpoint/network policy.
 - In an isolated authorized test environment, run a 24–72 hour soak with representative inventory and clients; measure host/child CPU, private bytes, handles, child counts, writes, and target provider/security logs. Test faults only with a dedicated test account and approved isolated fixtures. No invalid-credential injection, disk-full tests, forced restarts, or remote probes on the live production server as part of this audit.

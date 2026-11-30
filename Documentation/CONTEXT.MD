@@ -101,10 +101,12 @@ Default structure:
   ping cycle. `HistoryRetentionDays` includes today and applies to dated event CSVs,
   old daily CSVs, and preserved legacy CSVs.
 - Existing monitoring files are not automatically migrated from the previous location.
-- Verification: one `dotnet build ServerMonitoringWeb.sln --no-restore` passed
-  targeting `net8.0` with zero warnings/errors. Verification uses solution builds
-  and source inspection; runtime monitoring, browser layout, and IIS validation
-  remain with the user.
+- Latest developer verification (November 30, 2026, PR #19): the operator reported
+  a successful .NET 8 solution build (3.6 seconds) and all 26 offline checks passed
+  in [Issue #17](https://github.com/juanskieee/ServerMonitoringWeb/issues/17#issuecomment-7265876822).
+  The offline project emitted four CA1416 warnings; its assembly is now explicitly
+  marked Windows-only. A post-annotation rerun and authorized IIS/runtime
+  verification remain pending.
 
 ---
 
@@ -153,9 +155,11 @@ Default structure:
   a visible safe startup notice; the worker does not collect until ready. It
   never repairs/overwrites malformed JSON automatically. An older binary or a
   different data root can still duplicate polling; retain one-instance operations.
-- Offline regression checks live under Tests/ and are excluded from application
-  build/publish content. The current changes are source-reviewed; the development
-  build, offline checks and authorized production verification remain pending.
+- Offline regression checks live under Tests/ and are excluded from the main
+  application's default build/publish content. Keep the test sources in Git for
+  future regressions; the test project is not needed at runtime. The operator's
+  PR #19 build and 26/26 passing checks are recorded above; production verification
+  remains pending.
 - Dashboard access has no application-enforced authentication requirement. Production
   access control, HTTPS, private data paths, and inventory/deployment/backup ACLs must
   be supplied by the deployment. Plaintext inventory credentials are copied to

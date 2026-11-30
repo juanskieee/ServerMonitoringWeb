@@ -1,6 +1,6 @@
 # Running and Configuring the Monitor
 
-Updated: November 26, 2026 (Asia/Taipei).
+Updated: November 30, 2026 (Asia/Taipei).
 
 See `CONTEXT.MD` for implementation details and known limitations.
 See `AGENTS.md` for development rules and project constraints.
@@ -62,6 +62,16 @@ corrupt results file is preserved for approved recovery from backup.
   do not inject failures or launch another collector against production.
 
 ### Offline regression checks
+
+Keep the test sources in the development repository. The separate Windows-only
+project is not part of the main solution and is excluded from the application's
+default build/publish content. It is not required on IIS. Generated test bin/obj
+folders may be removed and regenerated.
+
+Latest operator-reported result (November 30, 2026, PR #19): solution build
+succeeded in 3.6 seconds; 26/26 offline checks passed with four CA1416 warnings.
+The test assembly now declares Windows support to address those warnings; rerun
+the checks to confirm the cleanup.
 
 Run only on the Windows development machine, from the repository root:
 
