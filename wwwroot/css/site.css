@@ -586,23 +586,15 @@ h1 {
   font-size: var(--font-sm);
 }
 
-/* Visibility preserves both row heights throughout the local display cycle. */
-.ping-log-cycling > li {
-  visibility: hidden;
+/* Keep both entries readable; only the newest real entry gets a gentle highlight.
+   The animation runs on new markup, not on every dashboard request. */
+.ping-log > li:first-child:not(.ping-log-empty) {
+  animation: ping-log-entry 1200ms ease-out;
 }
 
-    .ping-log-cycling > li:not(.ping-log-empty) {
-        animation: ping-log-entry 600ms step-end;
-    }
-
-    .ping-log-cycling > li:nth-child(2):not(.ping-log-empty) {
-        animation-duration: 300ms;
-        animation-delay: 300ms;
-    }
-
 @keyframes ping-log-entry {
-  from { visibility: visible; }
-  to { visibility: hidden; }
+  from { opacity: 0.85; }
+  to { opacity: 1; }
 }
 
 .ping-log li {
@@ -889,7 +881,8 @@ code {
     transition: none;
   }
 
-  .card-error {
+  .card-error,
+  .ping-log > li:first-child:not(.ping-log-empty) {
     animation: none;
   }
 }

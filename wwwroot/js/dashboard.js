@@ -111,7 +111,6 @@
     dashboardContent
       .querySelectorAll(".server-card")
       .forEach(updateGaugeColors);
-    startPingLogCycles(dashboardContent);
     updateWarningSound();
     refreshTimerId = setTimeout(refreshDashboard, REFRESH_INTERVAL_MS);
   }
@@ -232,15 +231,6 @@
     }
   }
 
-  function startPingLogCycles(rootElement) {
-    for (const pingLog of rootElement.querySelectorAll(".ping-log")) {
-      // Leave the waiting message visible when there are no ping entries.
-      if (pingLog.querySelector("time")) {
-        pingLog.classList.add("ping-log-cycling");
-      }
-    }
-  }
-
   // Log first occurrence, changed details and recovery; never flood the
   // developer console with identical messages on every refresh.
   function logDiagnostics(response) {
@@ -304,14 +294,17 @@
   function updateServerCardContent(displayedCard, incomingCard) {
     displayedCard.className = incomingCard.className;
 
-    // Empty cards have no gauges or drives; online and error cards keep a ping log.
-    if (displayedCard.querySelector(".card-empty-state") ||
-        incomingCard.querySelector(".card-empty-state")) {
-      if (displayedCard.innerHTML !== incomingCard.innerHTML) {
-        displayedCard.innerHTML = incomingCard.innerHTML;
-        updateGaugeColors(displayedCard);
-        animateInitialRings(displayedCard);
-      }
+    const currentEmpty = displayedCard.querySelector(".card-empty-state");
+    const incomingEmpty = incomingCard.querySelector(".card-empty-state");
+    const currentPingLog = displayedCard.querySelector(".ping-log");
+    const incomingPingLog = incomingCard.querySelector(".ping-log");
+
+    // Rebuild only when the layout changes (gauges or ping log appear/disappear).
+    if (Boolean(currentEmpty) !== Boolean(incomingEmpty) ||
+        Boolean(currentPingLog) !== Boolean(incomingPingLog)) {
+      displayedCard.innerHTML = incomingCard.innerHTML;
+      updateGaugeColors(displayedCard);
+      animateInitialRings(displayedCard);
       return;
     }
 
@@ -321,17 +314,25 @@
       currentHeading.innerHTML = incomingHeading.innerHTML;
     }
 
+    // Full DOM equality includes exact timestamps, status, latency and placeholders.
+    // Keeping the same list prevents replaying the CSS highlight on unchanged data.
+    if (currentPingLog && !currentPingLog.isEqualNode(incomingPingLog)) {
+      currentPingLog.replaceWith(incomingPingLog);
+    }
+
+    // Offline and metrics-unavailable cards can update their message independently.
+    if (currentEmpty) {
+      if (!currentEmpty.isEqualNode(incomingEmpty)) {
+        currentEmpty.replaceWith(incomingEmpty);
+      }
+      return;
+    }
+
     const currentDisks = displayedCard.querySelector(".disk-usage");
     const incomingDisks = incomingCard.querySelector(".disk-usage");
     if (currentDisks.innerHTML !== incomingDisks.innerHTML) {
       currentDisks.innerHTML = incomingDisks.innerHTML;
     }
-
-    // Replacing only the log restarts its CSS cycle, even for an unchanged pair.
-    // Removing the old list also ends its animation without any timer callbacks.
-    const currentPingLog = displayedCard.querySelector(".ping-log");
-    const incomingPingLog = incomingCard.querySelector(".ping-log");
-    currentPingLog.replaceWith(incomingPingLog);
 
     updateUsageRings(displayedCard, incomingCard);
     updateUsageLabels(displayedCard, incomingCard);
@@ -377,7 +378,6 @@
     logDiagnostics(incomingResponse);
     currentResponse.dataset.diagnostics = incomingResponse.dataset.diagnostics;
     updateServerCards(currentResponse, incomingResponse);
-    startPingLogCycles(dashboardContent);
     updateDonutGuides();
     updateWarningSound();
   }

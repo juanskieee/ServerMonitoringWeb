@@ -664,10 +664,10 @@ The ping log displays:
 
 - Up to two entries, with space reserved for both rows
 - Newest first
-- After initial load and each successful dashboard refresh: first entry immediately,
-  second at about 300ms, both hidden at about 600ms until the next successful refresh
-- Dashboard refresh interval: 1000ms; the visual cycle does not delay requests
-- Collection interval: 1.5 seconds by default; it does not control the CSS cycle
+- Both entries stay visible; the newest real entry gently fades to full opacity
+  over 1200ms when new markup arrives. Reduced-motion mode disables the animation.
+- Dashboard refresh interval: 1000ms; the visual effect does not delay requests
+- Collection interval: 1.5 seconds by default; it does not control the animation
 
 Each entry contains:
 
@@ -683,10 +683,9 @@ Rules:
 
 - Refreshing the page does not generate ping data.
 - Refreshing the page does not append history.
-- New stored entries appear only after completed collection cycles. Each refresh
-  replays the visual cycle using the saved entries, even if collection has not changed.
-- Missing history displays static placeholders; unused rows stay hidden during a cycle.
-- Paused servers display N/A.
+- New stored entries appear only after completed ping checks. Within a stable card
+  layout, unchanged ping entries retain their existing list and do not restart the animation.
+- Missing history displays static placeholders; paused/checking cards omit the log.
 
 ---
 
