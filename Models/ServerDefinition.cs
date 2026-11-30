@@ -26,10 +26,6 @@ public sealed record ServerDefinition
     // Enables or pauses monitoring for this server.
     public bool Enabled { get; init; }
 
-    // Opt in only after approved deployment. Preserve existing WMI fingerprints.
-    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    public bool UseAgent { get; init; }
-
     // Configuration fingerprint used to invalidate outdated snapshots.
     public string GetRevision() =>
         Convert.ToHexString(

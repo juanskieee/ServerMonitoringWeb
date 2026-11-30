@@ -117,7 +117,6 @@ static void RegisterServices(
 
     services.AddSingleton<ResultStore>();
     services.AddSingleton<ServerCollector>();
-    services.AddSingleton<AgentInbox>();
 
     // Reload inventory data for each request so
     // servers.json changes appear automatically.
@@ -148,5 +147,4 @@ static void ConfigurePipeline(
     app.UseAuthorization();
 
     app.MapRazorPages();
-    app.MapPost("/api/agent/metrics", AgentEndpoint.ReceiveAsync);
 }
