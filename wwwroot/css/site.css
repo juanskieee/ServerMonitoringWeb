@@ -586,8 +586,8 @@ h1 {
   font-size: var(--font-sm);
 }
 
-/* Replay the two-row flash only on new markup. Restore visibility at the
-   end so an unchanged or stalled snapshot never remains hidden indefinitely. */
+/* Every successful dashboard refresh replaces all displayed ping lists.
+   Restore visibility at the end if the next refresh is delayed or fails. */
 .ping-log > li:not(.ping-log-empty) {
   animation: ping-log-entry 1200ms step-end;
 }
