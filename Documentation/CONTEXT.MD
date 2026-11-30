@@ -311,8 +311,9 @@ Spacing between sections is controlled by:
 - Paused/checking content spans both body rows. Online Metrics Unavailable and
   all error cards keep the ping-log section below the icon/message. Card
   dimensions, header placement, padding, and viewport layout are preserved.
-- Refreshes replace the card content when entering, leaving, or changing an empty
-  state. Active-to-active refreshes preserve SVG nodes and existing animations.
+- Refreshes rebuild card content when the gauge/empty-state layout or ping-log
+  presence changes. Within a stable layout, headings, empty-state messages and
+  ping logs update independently. Active-to-active refreshes preserve SVG nodes.
 - Error cards blink their red border and tinted background on an 800ms CSS cycle.
   The same animation supplies the ping-log panel's border color and the icon's
   opacity. The panel keeps its normal theme background throughout the cycle; only
@@ -351,22 +352,21 @@ Spacing between sections is controlled by:
 - Each server stores one pair of completed ping checks, newest first.
 - Each completed ping prepends the new entry and retains the preceding newest entry,
   forming a rolling latest-two list. Both successful and failed pings follow this behavior.
-- Dashboard refreshes run every 1000ms without waiting for animations. Each successful
-  refresh replaces the active ping list and starts a browser-only CSS cycle, even if
-  the saved pair is unchanged: first entry immediately, second at 300ms, both hidden
-  at 600ms until the next successful refresh. Initial page load uses the same cycle.
-  Changing the collection interval does not change or decouple this visual cycle.
-- `visibility` preserves row heights. Unused rows stay hidden during a cycle;
-  the waiting message stays visible when a displayed ping log has no real entries.
-- Removing a ping list ends its animation. No ping animation timers, callbacks,
-  storage changes, or delays are added to the refresh loop. Disk markup updates
-  separately on cards with gauges. Empty-card content refreshes together, including
-  the ping log on online Metrics Unavailable and all error cards.
-- The error card, icon, and ping-log panel border blink together; the panel
-  background stays steady in both themes. Ping-log row visibility keeps its existing
-  cycle. Both use CSS without new timers or refresh changes.
+- Dashboard refreshes run every 1000ms; ping collection defaults to 1500ms.
+  Within a stable card layout, the existing ping-list DOM is retained when its
+  markup is equal (including full timestamp, status, response time and placeholders).
+  This applies to active, error and online Metrics Unavailable cards. Changed pairs
+  replace the list; layout transitions may rebuild it.
+- Both rows stay visible, including after animation completion or a stalled snapshot.
+  The newest real row has a subtle 1200ms opacity animation from 0.85 to 1 on initial
+  render/new markup; the second row stays fully visible. Reduced-motion mode disables
+  that animation. No delayed reveal, hidden phase, timers, storage changes or extra
+  requests. Genuine new data can interrupt the animation without hiding either row.
+- The error card, icon, and ping-log panel border retain their synchronized CSS blink.
+  The panel background stays steady in both themes.
 - Refreshes do not create stored entries or reset a stored pair. Metrics updates
   preserve the pair; only a completed ping result advances it.
 - Ping logs remain visible on active/error cards and online Metrics Unavailable
   cards; paused/checking cards omit them. Browser animation timing remains
-  user-validated; refresh and collection cadence are independent.
+  user-validated; refresh and collection cadence are independent. Synthetic DOM
+  branch checks cover unchanged/changed pairs and layout transitions.
