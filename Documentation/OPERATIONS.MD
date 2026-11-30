@@ -58,7 +58,7 @@ corrupt results file is preserved for approved recovery from backup.
   access, read inventory access, Modify data access, and approved WMI permissions.
 - Verify IIS/network authentication and TLS, protected inventory/artifacts/backups,
   and repository access under company policy. No automatic ACL or IIS changes.
-- Observe saved ping/metrics timestamps and dashboard notices after deployment;
+- Observe saved ping/metrics timestamps and browser-console diagnostics after deployment;
   do not inject failures or launch another collector against production.
 
 ### Offline regression checks
@@ -68,10 +68,9 @@ project is not part of the main solution and is excluded from the application's
 default build/publish content. It is not required on IIS. Generated test bin/obj
 folders may be removed and regenerated.
 
-Latest operator-reported result (November 30, 2026, PR #19): solution build
-succeeded in 3.6 seconds; 26/26 offline checks passed with four CA1416 warnings.
-The test assembly now declares Windows support to address those warnings; rerun
-the checks to confirm the cleanup.
+Latest operator-reported result (November 30, 2026, PR #20): solution build
+succeeded in 2.4 seconds; all 26 offline checks passed with no CA1416 warnings.
+The browser-console diagnostic change requires a fresh build and browser check.
 
 Run only on the Windows development machine, from the repository root:
 
@@ -92,7 +91,7 @@ probe from storage and child-process failures:
 
 | Log stage | What to inspect |
 | --- | --- |
-| Inventory load / Inventory failed | Presence, read access, JSON validity and inventory validation notices; inspect privately |
+| Inventory load / Inventory failed | Presence, read access, JSON validity and indexed field validation errors; inspect privately |
 | Storage initialization | Configured data root, directory existence and effective access |
 | Ping collection | Probe exception; routine unsuccessful replies still follow the existing connectivity rules |
 | Metrics collection / WMI connection, CPU, RAM, Disks | WMI authorization, provider/query errors or partial metrics |
@@ -405,7 +404,7 @@ StaleAfterSeconds
 ```
 
 setting remains removed. Freshness thresholds are derived from the current batch
-size, address count, concurrency and timeouts; a shared notice does not change
+size, address count, concurrency and timeouts; a console diagnostic does not change
 connectivity state or generate outage events.
 
 Confirmed invalid credentials/account lockout suspend WMI for the unchanged
@@ -601,7 +600,7 @@ Additional notes:
 
 - Metrics failures do not affect connectivity.
 - Metrics failures do not trigger audio.
-- Raw collection warnings remain hidden on cards. Shared notices flag stale/unknown-age or unavailable readings and worker startup issues.
+- No visible technical notice or refresh-error overlay. Open browser developer tools (F12 > Console) for safe inventory, storage, startup, freshness and refresh diagnostics. New or changed warnings and recovery are logged without repeating identical messages at each refresh. Raw collection warnings remain in authorized server logs.
 - Failures remain available in logs.
 
 ---

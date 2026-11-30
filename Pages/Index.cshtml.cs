@@ -16,11 +16,29 @@ public sealed class IndexModel(
 
     public IReadOnlyList<ServerCard> Cards { get; private set; } = [];
 
-    public string? StorageError =>
-        snapshots.StorageError;
+    // Only explicit, safe summaries cross the browser boundary. Never
+    // serialize inventory, saved raw collection warnings or exception objects.
+    public IReadOnlyList<BrowserDiagnostic> Diagnostics
+    {
+        get
+        {
+            var diagnostics = new List<BrowserDiagnostic>();
+            if (!Configuration.IsValid)
+                diagnostics.Add(new("Inventory", "error",
+                    string.Join("\n", Configuration.Errors)));
 
-    public string? FreshnessWarning => snapshots.FreshnessWarning;
-    public string? StartupWarning => worker.StartupWarning;
+            if (worker.StartupWarning is { } startup)
+                diagnostics.Add(new("Worker startup", "warn", startup));
+
+            if (snapshots.StorageError is { } storage)
+                diagnostics.Add(new("Storage read", "error", storage));
+
+            if (snapshots.FreshnessWarning is { } freshness)
+                diagnostics.Add(new("Data freshness", "warn", freshness));
+
+            return diagnostics;
+        }
+    }
 
     public void OnGet()
     {
@@ -84,6 +102,8 @@ public sealed class IndexModel(
                ?? "N/A";
     }
 }
+
+public sealed record BrowserDiagnostic(string Category, string Level, string Message);
 
 public sealed record ServerCard(
     ServerDefinition Definition,

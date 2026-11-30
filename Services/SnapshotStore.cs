@@ -70,7 +70,7 @@ public sealed class SnapshotStore(
                 CollectionFailure.Describe(ex));
 
             StorageError =
-                "Monitoring results are currently unavailable.";
+                $"Monitoring results are currently unavailable: {CollectionFailure.Describe(ex)}";
 
             // Fall back to placeholder snapshots so the dashboard
             // remains usable even when storage cannot be read.

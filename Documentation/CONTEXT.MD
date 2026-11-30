@@ -15,7 +15,7 @@ See `AGENTS.md` for development rules and `OPERATIONS.MD` for setup and troubles
 
 - `servers.json` in the content root is the only inventory source.
   The worker loads it every collection cycle and the dashboard loads it every request.
-  Invalid inventory data stops checks for that cycle and displays configuration errors.
+  Invalid inventory data stops checks for that cycle and reports configuration errors in the browser console.
 
 - Read the current inventory file when investigating behavior. Do not rely on historical inventory snapshots documented elsewhere.
 
@@ -101,12 +101,12 @@ Default structure:
   ping cycle. `HistoryRetentionDays` includes today and applies to dated event CSVs,
   old daily CSVs, and preserved legacy CSVs.
 - Existing monitoring files are not automatically migrated from the previous location.
-- Latest developer verification (November 30, 2026, PR #19): the operator reported
-  a successful .NET 8 solution build (3.6 seconds) and all 26 offline checks passed
-  in [Issue #17](https://github.com/juanskieee/ServerMonitoringWeb/issues/17#issuecomment-7265876822).
-  The offline project emitted four CA1416 warnings; its assembly is now explicitly
-  marked Windows-only. A post-annotation rerun and authorized IIS/runtime
-  verification remain pending.
+- Latest reported developer verification before the browser diagnostic change
+  (November 30, 2026, PR #20): the operator reported a successful .NET 8 solution
+  build (2.4 seconds), 26/26 offline checks passed and no CA1416 warnings in
+  [Issue #17](https://github.com/juanskieee/ServerMonitoringWeb/issues/17#issuecomment-7265972494).
+  The new browser diagnostic change needs its own build and browser verification;
+  authorized IIS/runtime verification also remains pending.
 
 ---
 
@@ -134,7 +134,7 @@ Default structure:
   a cooldown of max(30 seconds, configured details interval); alternate IPs remain
   available. State is in-memory and per entry, not per shared account.
 - LastMetricsUtc is nullable and preserves the most recent usable metrics time;
-  old JSON remains readable. A shared notice flags stale saved ping/metrics,
+  old JSON remains readable. Browser-console diagnostics flag stale saved ping/metrics,
   unknown metric age and unavailable metrics on credentialed online entries.
   Thresholds allow for batch size, concurrency, address count and timeouts.
   Status, outage history and audio still depend on observed ping state; HTTP
@@ -148,17 +148,17 @@ Default structure:
   code when available, rather than arbitrary exception messages or raw inventory
   errors. Collector warnings identify child launch, pipe, exit, timeout, cleanup,
   JSON and WMI stages without printing credentials, addresses or raw child output.
-  Existing detailed inventory validation notices on the dashboard are unchanged.
+  Inventory validation reports field rules and zero-based entry indices, not raw inventory values or filesystem paths.
 - Each upgraded worker holds an exclusive collector.lock file handle in its local
   data root until collection stops. The file itself remains. Storage initialization,
   lease contention and malformed existing JSON are retried every 15 seconds with
-  a visible safe startup notice; the worker does not collect until ready. It
+  a safe browser-console startup diagnostic; the worker does not collect until ready. It
   never repairs/overwrites malformed JSON automatically. An older binary or a
   different data root can still duplicate polling; retain one-instance operations.
 - Offline regression checks live under Tests/ and are excluded from the main
   application's default build/publish content. Keep the test sources in Git for
   future regressions; the test project is not needed at runtime. The operator's
-  PR #19 build and 26/26 passing checks are recorded above; production verification
+  PR #20 build and 26/26 passing checks are recorded above; production verification
   remains pending.
 - Dashboard access has no application-enforced authentication requirement. Production
   access control, HTTPS, private data paths, and inventory/deployment/backup ACLs must
@@ -207,11 +207,21 @@ Default structure:
   muted text, accent/status colors, utilization strokes, and error borders for
   readable controls, empty states, badges, ping logs, and gauges on light surfaces.
 
-## Notices
+## Browser diagnostics
 
-- Configuration, storage, worker startup and freshness notices share the bounded notice area (25% of available content height).
-- Notice areas scroll independently.
-- Server cards and page height remain fixed.
+- No visible technical notice panel or refresh-error overlay. The existing card
+  response carries Razor-encoded JSON with safe inventory, storage, startup and
+  freshness summaries. The browser developer console logs new/changed diagnostics,
+  clears and refresh failures/recovery; identical messages are not repeated on
+  every three-second refresh. No extra endpoint or polling timer.
+- Do not send raw server exception messages, credentials, filesystem paths, raw
+  child output or historical CollectionWarning text to the browser. Full
+  background collector diagnostics remain in authorized server logs. Browser
+  console data is accessible to anyone who can load the dashboard; hiding a
+  message from the layout is not access control.
+- Server cards, connectivity states, gauges, ping logs and audio remain unchanged.
+  If refresh fails, the previous cards remain until refresh succeeds; consult
+  the console rather than assuming the displayed data is current.
 
 ---
 

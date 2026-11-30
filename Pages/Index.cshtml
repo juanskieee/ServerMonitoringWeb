@@ -31,9 +31,6 @@
     @await Html.PartialAsync("_ServerCards", Model)
 </div>
 
-<p id="refresh-state" class="refresh-state" role="status" hidden></p>
-<noscript><p class="notice">Automatic refresh requires JavaScript. Reload the page for new readings.</p></noscript>
-
 @section Scripts {
     <script src="~/js/dashboard.js" asp-append-version="true" defer></script>
 }

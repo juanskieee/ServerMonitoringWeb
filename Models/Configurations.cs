@@ -81,8 +81,8 @@ public sealed class InventoryConfiguration
 
     public bool IsValid => Errors.Count == 0;
 
-    // Safe summary for background logs; detailed validation errors remain
-    // available to the existing dashboard.
+    // Safe summary for background logs; indexed validation details are also
+    // safe for the browser console.
     internal string Diagnostic { get; }
 
     private InventoryConfiguration(
@@ -117,7 +117,7 @@ public sealed class InventoryConfiguration
             {
                 return new InventoryConfiguration(
                     [],
-                    [$"Inventory must contain a nonempty Servers array. Add servers to {path}."],
+                    ["Inventory must contain a nonempty Servers array. Check servers.json."],
                     "Missing or empty Servers array");
             }
 
@@ -126,11 +126,16 @@ public sealed class InventoryConfiguration
         catch (Exception ex)
             when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            // Return expected file/JSON errors so the dashboard can explain the problem.
+            // Do not send physical paths, JSON property values or raw errors
+            // to a browser. Line/byte positions are safe troubleshooting details.
+            var diagnostic = CollectionFailure.Describe(ex);
+            if (ex is JsonException json && json.LineNumber is { } line &&
+                json.BytePositionInLine is { } position)
+                diagnostic += $" JSON line {line + 1}, byte {position} (zero-based byte offset).";
             return new InventoryConfiguration(
                 [],
-                [$"Could not read inventory at {path}: {ex.Message}"],
-                CollectionFailure.Describe(ex));
+                [$"Could not read servers.json: {diagnostic}"],
+                diagnostic);
         }
     }
 
@@ -150,9 +155,8 @@ public sealed class InventoryConfiguration
                 continue;
             }
 
-            var serverLabel = string.IsNullOrWhiteSpace(server.Id)
-                ? "(missing ID)"
-                : server.Id;
+            // A malformed ID can itself contain sensitive or arbitrary text.
+            var serverLabel = $"Servers[{index}]";
 
             ValidateIdentity(server, serverLabel, seenIds, errors);
             ValidateIpAddresses(server, serverLabel, errors);
@@ -161,7 +165,7 @@ public sealed class InventoryConfiguration
             loadedServers.Add(server);
         }
 
-        // Keep invalid entries so all problems can be displayed together.
+        // Keep invalid entries so all problems can be reported together.
         // Callers must check IsValid before using the inventory for monitoring.
         return new InventoryConfiguration(loadedServers, errors);
     }
