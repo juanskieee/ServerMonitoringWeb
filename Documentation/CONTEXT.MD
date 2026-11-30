@@ -126,7 +126,7 @@ Default structure:
   guaranteed by that deadline. If direct child exit cannot be confirmed, further
   launches are suspended until host restart. No kill-on-parent-exit ownership exists.
 - Local WMI uses the selected normalized IP against local interface addresses or
-  loopback, not ComputerName. One Connect call is made. Explicit connection credential
+  loopback, not ComputerName. One Connect call is made. Explicit WMI credential
   rejection/lockout suspends that inventory entry until revision changes, it is
   disabled/removed, or the host restarts. Other unsuccessful details attempts get
   a cooldown of max(30 seconds, configured details interval); alternate IPs remain

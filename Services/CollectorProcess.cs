@@ -88,8 +88,8 @@ internal static class CollectorProcess
             started = true;
 
             stage = "Collector pipe setup";
-            outputTask = ReadBoundedAsync(process.StandardOutput, MaxOutputChars, deadline.Token);
-            errorTask = ReadBoundedAsync(process.StandardError, MaxErrorChars, deadline.Token);
+            outputTask = ReadBoundedAsync(process.StandardOutput, MaxOutputChars, deadline);
+            errorTask = ReadBoundedAsync(process.StandardError, MaxErrorChars, deadline);
 
             stage = "Collector stdin write";
             await process.StandardInput.WriteAsync(input.AsMemory(), deadline.Token);
@@ -160,18 +160,30 @@ internal static class CollectorProcess
     }
 
     private static async Task<string> ReadBoundedAsync(
-        StreamReader reader, int maximum, CancellationToken cancellationToken)
+        StreamReader reader, int maximum, CancellationTokenSource deadline)
     {
         var result = new StringBuilder();
         var buffer = new char[4096];
-        while (true)
+        try
         {
-            var read = await reader.ReadAsync(buffer.AsMemory(), cancellationToken);
-            if (read == 0)
-                return result.ToString();
-            if (result.Length + read > maximum)
-                throw new CollectorProcessException("Collector output: protocol size limit exceeded.");
-            result.Append(buffer, 0, read);
+            while (true)
+            {
+                var read = await reader.ReadAsync(buffer.AsMemory(), deadline.Token);
+                if (read == 0)
+                    return result.ToString();
+                if (result.Length + read > maximum)
+                    throw new CollectorProcessException("Collector output: protocol size limit exceeded.");
+                result.Append(buffer, 0, read);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Wake the parent immediately so a child blocked on a full pipe
+            // is terminated rather than waiting until its normal deadline.
+            deadline.Cancel();
+            if (ex is CollectorProcessException)
+                throw;
+            throw new CollectorProcessException("Collector output read", ex);
         }
     }
 

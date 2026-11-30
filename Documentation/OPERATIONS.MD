@@ -70,8 +70,8 @@ dotnet build .\ServerMonitoringWeb.sln
 dotnet run --project .\Tests\OfflineChecks\OfflineChecks.csproj
 ```
 
-The checks use synthetic local child processes, documentation-only addresses,
-and an isolated temporary directory. They do not start the monitoring host or
+The checks use synthetic local child processes, injected synthetic WMI results,
+documentation-only addresses and an isolated temporary directory. They do not start the monitoring host or
 contact production targets. A nonzero exit indicates a failure; do not deploy
 until resolved.
 

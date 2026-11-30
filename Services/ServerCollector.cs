@@ -12,6 +12,17 @@ public sealed class ServerCollector(
     private readonly ConcurrentDictionary<string, RetryState> _retry =
         new(StringComparer.OrdinalIgnoreCase);
 
+    // The internal overload permits synthetic collection in offline tests.
+    private readonly Func<ServerDefinition, string, TimeSpan, CancellationToken,
+        Task<CollectionMetrics>> _collect = CollectorProcess.CollectAsync;
+
+    internal ServerCollector(MonitoringOptions options, ILogger<ServerCollector> logger,
+        Func<ServerDefinition, string, TimeSpan, CancellationToken, Task<CollectionMetrics>> collect)
+        : this(options, logger)
+    {
+        _collect = collect;
+    }
+
     private sealed record RetryState(string Revision, DateTimeOffset UntilUtc, string Warning);
 
     // Only the metrics loop owns pruning, between completed batches.
@@ -132,7 +143,7 @@ public sealed class ServerCollector(
             try
             {
                 var metrics =
-                    await CollectorProcess.CollectAsync(
+                    await _collect(
                         server,
                         address,
                         TimeSpan.FromSeconds(
@@ -156,29 +167,26 @@ public sealed class ServerCollector(
                             : null
                 };
 
-                if (CollectionFailure.IsCredentialRejection(metrics.ConnectionFailureCode))
-                {
-                    // Explicit rejection is different from permission denied.
-                    // Do not try another IP or retry unchanged credentials automatically.
-                    var warning = $"WMI suspended after explicit credential rejection or account lockout (0x{metrics.ConnectionFailureCode:X8}). Verify credentials; update inventory or restart only after approval.";
-                    snapshot = snapshot with { CollectionWarning = warning };
-                    _retry[server.Id] = new(revision, DateTimeOffset.MaxValue, warning);
-                    break;
-                }
-
-                // A partial result is still useful.
-                // Stop trying additional addresses once any
-                // usable metric has been collected.
+                // Partial success is still useful. Keep its timestamp even
+                // when another metric encountered an explicit credential error.
                 var hasMetrics =
                     metrics.CpuPercent is >= 0 and <= 100 ||
                     metrics.RamPercent is >= 0 and <= 100 ||
                     metrics.Disks.Any(disk => disk.UsedPercent is >= 0 and <= 100);
 
                 if (hasMetrics)
-                {
                     snapshot = snapshot with { LastMetricsUtc = DateTimeOffset.UtcNow };
+
+                if (CollectionFailure.IsCredentialRejection(metrics.FailureCode))
+                {
+                    var warning = $"WMI suspended after explicit credential rejection or account lockout (0x{metrics.FailureCode:X8}). Verify credentials; update inventory or restart only after approval.";
+                    snapshot = snapshot with { CollectionWarning = warning };
+                    _retry[server.Id] = new(revision, DateTimeOffset.MaxValue, warning);
                     break;
                 }
+
+                if (hasMetrics)
+                    break;
             }
             catch (OperationCanceledException)
                 when (cancellationToken.IsCancellationRequested)

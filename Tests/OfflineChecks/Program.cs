@@ -16,6 +16,11 @@ if (args.FirstOrDefault() == "--fixture")
     using var output = Console.OpenStandardOutput();
     if (mode == "hang")
         await Task.Delay(TimeSpan.FromSeconds(60));
+    if (mode == "stderr")
+    {
+        using var error = Console.OpenStandardError();
+        await error.WriteAsync(Encoding.UTF8.GetBytes("synthetic diagnostic"));
+    }
     if (mode == "oversize")
         await output.WriteAsync(Encoding.UTF8.GetBytes(new string('x', 300_000)));
     else if (mode == "malformed")
@@ -70,6 +75,9 @@ Check(!WmiCollector.IsLocalAddress(IPAddress.Parse("192.0.2.20"),
 
 var valid = await CollectorProcess.RunAsync(Fixture("valid"), "{}", TimeSpan.FromSeconds(10), default);
 Check(valid.ExitCode == 0 && CollectorProcess.ParseMetrics(valid.Output).CpuPercent == 42, "valid child JSON");
+var withStderr = await CollectorProcess.RunAsync(Fixture("stderr"), "{}", TimeSpan.FromSeconds(10), default);
+Check(withStderr.ExitCode == 0 && CollectorProcess.ParseMetrics(withStderr.Output).CpuPercent == 42,
+    "bounded stderr does not invalidate valid output");
 var nonzero = await CollectorProcess.RunAsync(Fixture("nonzero"), "{}", TimeSpan.FromSeconds(10), default);
 Check(nonzero.ExitCode == 7, "nonzero exit is retained");
 var malformed = await CollectorProcess.RunAsync(Fixture("malformed"), "{}", TimeSpan.FromSeconds(10), default);
@@ -103,6 +111,33 @@ using (var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(1)))
     catch (OperationCanceledException) { Check(true, "host cancellation"); }
 }
 Check(!CollectorProcess.LaunchesSuspended, "successful cleanup permits further collection");
+
+var retryServer = new ServerDefinition
+{
+    Id = "retry-fixture", Name = "Retry fixture", IpAddresses = ["192.0.2.10", "192.0.2.11"],
+    Enabled = true, Username = "fixture", Password = "synthetic-not-a-secret"
+};
+var attempts = 0;
+var next = new CollectionMetrics { FailureCode = 0x8007052E };
+var retryCollector = new ServerCollector(new MonitoringOptions(), NullLogger<ServerCollector>.Instance,
+    (_, _, _, _) => { attempts++; return Task.FromResult(next); });
+await retryCollector.CollectMetricsAsync(retryServer, "", default);
+await retryCollector.CollectMetricsAsync(retryServer, "", default);
+Check(attempts == 1, "credential rejection stops alternate IPs and subsequent retries");
+next = new CollectionMetrics { CpuPercent = 50 };
+var changed = retryServer with { Password = "another-synthetic-value" };
+var refreshed = await retryCollector.CollectMetricsAsync(changed, "", default);
+Check(attempts == 2 && refreshed.CpuPercent == 50 && refreshed.LastMetricsUtc is not null,
+    "configuration revision resets suspension");
+next = new CollectionMetrics { FailureCode = 0x80070005 };
+var transient = changed with { Id = "transient-fixture" };
+await retryCollector.CollectMetricsAsync(transient, "", default);
+await retryCollector.CollectMetricsAsync(transient, "", default);
+Check(attempts == 4, "access denial tries configured addresses then cools down");
+retryCollector.PruneRetries([]);
+next = new CollectionMetrics { CpuPercent = 60 };
+await retryCollector.CollectMetricsAsync(transient, "", default);
+Check(attempts == 5, "disabled or removed entry clears retry state");
 
 var root = Path.Combine(Path.GetTempPath(), "ServerMonitoringOffline-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);

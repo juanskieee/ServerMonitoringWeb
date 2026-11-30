@@ -70,7 +70,7 @@ internal static class WmiCollector
         }
         catch (Exception ex)
         {
-            metrics.ConnectionFailureCode = CollectionFailure.GetCode(ex);
+            metrics.FailureCode = CollectionFailure.GetCode(ex);
             metrics.Warnings.Add(
                 $"WMI connection or target identification: {CollectionFailure.Describe(ex)}");
         }
@@ -99,6 +99,9 @@ internal static class WmiCollector
         }
         catch (Exception ex)
         {
+            var code = CollectionFailure.GetCode(ex);
+            if (metrics.FailureCode is null || CollectionFailure.IsCredentialRejection(code))
+                metrics.FailureCode = code;
             metrics.Warnings.Add(
                 $"WMI {metricName}: {CollectionFailure.Describe(ex)}");
         }
