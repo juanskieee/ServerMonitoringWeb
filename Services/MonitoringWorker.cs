@@ -15,7 +15,16 @@ public sealed class MonitoringWorker(
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
     {
-        store.Initialize();
+        try
+        {
+            store.Initialize();
+        }
+        catch (Exception ex)
+        {
+            logger.LogError("Storage initialization failed: {Failure}",
+                CollectionFailure.Describe(ex));
+            throw;
+        }
 
         logger.LogInformation(
             "Monitoring {Inventory}: ping every {Ping}s, details every {Details}s.",
@@ -50,6 +59,8 @@ public sealed class MonitoringWorker(
 
         do
         {
+            var loop = collectDetails ? "Metrics" : "Ping";
+            var stage = "Inventory load";
             try
             {
                 var inventory =
@@ -59,14 +70,15 @@ public sealed class MonitoringWorker(
                 if (!inventory.IsValid)
                 {
                     logger.LogError(
-                        "Invalid servers.json: {Errors}",
-                        string.Join(
-                            " | ",
-                            inventory.Errors));
+                        "{Loop} loop: Inventory failed: {Reason}; {ErrorCount} error(s). Check servers.json privately.",
+                        loop,
+                        inventory.Diagnostic,
+                        inventory.Errors.Count);
 
                     continue;
                 }
 
+                stage = "Server checks";
                 await RunServerChecksAsync(
                     inventory,
                     collectDetails,
@@ -77,6 +89,7 @@ public sealed class MonitoringWorker(
                 var todayUtc = DateTime.UtcNow.Date;
                 if (!collectDetails && _lastHistoryCleanupDate != todayUtc)
                 {
+                    stage = "History retention (storage)";
                     await store.DeleteExpiredAsync(
                         options.HistoryRetentionDays,
                         cancellationToken);
@@ -91,8 +104,10 @@ public sealed class MonitoringWorker(
             catch (Exception ex)
             {
                 logger.LogError(
-                    ex,
-                    "Monitoring cycle failed.");
+                    "{Loop} loop: {Stage} failed: {Failure}",
+                    loop,
+                    stage,
+                    CollectionFailure.Describe(ex));
             }
         }
         while (await timer.WaitForNextTickAsync(
@@ -120,19 +135,26 @@ public sealed class MonitoringWorker(
             },
             async (server, cancellation) =>
             {
+                var stage = collectDetails ? "Read latest results (storage)" : "Ping collection";
                 try
                 {
                     if (collectDetails)
                     {
-                        await CollectMetricsAsync(
-                            server,
-                            cancellation);
+                        var currentSnapshot = store.ReadLatest([server])[0];
+
+                        stage = "Metrics collection";
+                        var metrics = await collector.CollectMetricsAsync(
+                            server, currentSnapshot.IpAddress, cancellation);
+
+                        stage = "Save metrics results (storage)";
+                        await store.SaveMetricsAsync(server, metrics, cancellation);
                     }
                     else
                     {
-                        await CollectPingAsync(
-                            server,
-                            cancellation);
+                        var pingResult = await collector.PingAsync(server, cancellation);
+
+                        stage = "Save ping results (storage)";
+                        await store.SavePingAsync(server, pingResult, cancellation);
                     }
                 }
                 catch (OperationCanceledException)
@@ -143,49 +165,11 @@ public sealed class MonitoringWorker(
                 catch (Exception ex)
                 {
                     logger.LogError(
-                        "{ServerId}: {Check} failed: {Error}",
+                        "{ServerId}: {Stage} failed: {Failure}",
                         server.Id,
-                        collectDetails
-                            ? "Details"
-                            : "Ping",
-                        CollectionFailure.Message(
-                            ex,
-                            server.Password));
+                        stage,
+                        CollectionFailure.Describe(ex));
                 }
             });
-    }
-
-    private async Task CollectPingAsync(
-        ServerDefinition server,
-        CancellationToken cancellationToken)
-    {
-        var pingResult =
-            await collector.PingAsync(
-                server,
-                cancellationToken);
-
-        await store.SavePingAsync(
-            server,
-            pingResult,
-            cancellationToken);
-    }
-
-    private async Task CollectMetricsAsync(
-        ServerDefinition server,
-        CancellationToken cancellationToken)
-    {
-        var currentSnapshot =
-            store.ReadLatest([server])[0];
-
-        var metrics =
-            await collector.CollectMetricsAsync(
-                server,
-                currentSnapshot.IpAddress,
-                cancellationToken);
-
-        await store.SaveMetricsAsync(
-            server,
-            metrics,
-            cancellationToken);
     }
 }

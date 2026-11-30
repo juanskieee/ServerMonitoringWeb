@@ -83,7 +83,8 @@ IIS hosts the worker and dashboard together; keep exactly one monitoring instanc
 | Symptom | Check |
 | --- | --- |
 | Missing inventory or configuration errors | Verify the deployed private inventory and read permissions |
-| Ping/Details failed: access denied | Distinguish collection from result-file persistence; inspect effective data access |
+| Read/save results (storage) failed: access denied | Inspect effective data access; this does not establish a target connectivity failure |
+| Metrics collection / collector warning | Use the stage and safe HRESULT/native code to distinguish launch, timeout, protocol and WMI failures |
 | WMI access denied / metrics unavailable | Verify authorized WMI credentials and process/target permissions |
 | Dashboard refreshes but data does not advance | Inspect worker logs and saved timestamps; HTTP refresh is not monitoring health |
 | Locked DLL or EXE during publish | Use approved maintenance; do not force a copy or kill shared IIS processes |

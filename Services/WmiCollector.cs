@@ -54,27 +54,22 @@ internal static class WmiCollector
             ReadMetric(
                 "CPU",
                 () => CollectCpu(scope, metrics),
-                metrics,
-                server.Password);
+                metrics);
 
             ReadMetric(
                 "RAM",
                 () => CollectMemory(scope, metrics),
-                metrics,
-                server.Password);
+                metrics);
 
             ReadMetric(
                 "Disks",
                 () => CollectDisks(scope, metrics),
-                metrics,
-                server.Password);
+                metrics);
         }
         catch (Exception ex)
         {
             metrics.Warnings.Add(
-                CollectionFailure.Describe(
-                    ex,
-                    server.Password));
+                $"WMI connection: {CollectionFailure.Describe(ex)}");
         }
 
         return metrics;
@@ -83,8 +78,7 @@ internal static class WmiCollector
     private static void ReadMetric(
         string metricName,
         Action collectMetric,
-        CollectionMetrics metrics,
-        string password)
+        CollectionMetrics metrics)
     {
         try
         {
@@ -93,7 +87,7 @@ internal static class WmiCollector
         catch (Exception ex)
         {
             metrics.Warnings.Add(
-                $"{metricName}: {CollectionFailure.Describe(ex, password)}");
+                $"WMI {metricName}: {CollectionFailure.Describe(ex)}");
         }
     }
 
