@@ -76,7 +76,7 @@ The default data directory is Logs beside the application. An absolute local `Mo
 
 The current Visual Studio FolderProfile publishes a framework-dependent Release build to the configured destination with destination deletion disabled. Review the destination privately. Before approved deployment, preserve the existing inventory, configuration and history; publishing can still overwrite files. Use the authorized application-specific maintenance and rollback procedure for locked binaries. Do not delete the site, mirror/purge its data, or reset shared IIS.
 
-IIS hosts the worker and dashboard together; keep exactly one monitoring instance per data root. Use administrator-approved startup/preload and idle settings and verify the actual pool identity has read access to inventory/application files and appropriate Modify access to data. Do not manually launch the host EXE alongside IIS. No extra service installation is required.
+IIS hosts the worker and dashboard together; keep exactly one monitoring instance per data root. Upgraded workers acquire an exclusive writer handle and retry startup storage failures without deleting existing results. Use administrator-approved startup/preload and idle settings and verify the actual pool identity has read access to inventory/application files and appropriate Modify access to data. Do not manually launch the host EXE alongside IIS. No extra service installation is required.
 
 ## Troubleshooting
 
@@ -86,7 +86,8 @@ IIS hosts the worker and dashboard together; keep exactly one monitoring instanc
 | Read/save results (storage) failed: access denied | Inspect effective data access; this does not establish a target connectivity failure |
 | Metrics collection / collector warning | Use the stage and safe HRESULT/native code to distinguish launch, timeout, protocol and WMI failures |
 | WMI access denied / metrics unavailable | Verify authorized WMI credentials and process/target permissions |
-| Dashboard refreshes but data does not advance | Inspect worker logs and saved timestamps; HTTP refresh is not monitoring health |
+| Dashboard refreshes but data does not advance | Check startup/freshness notices, worker logs and saved timestamps; HTTP refresh is not monitoring health |
+| WMI suspended | Explicit credential rejection/lockout; verify and correct approved inventory, not repeated retries |
 | Locked DLL or EXE during publish | Use approved maintenance; do not force a copy or kill shared IIS processes |
 
 ## Production safety
@@ -112,4 +113,4 @@ Read the [Production Safety Audit](Documentation/PRODUCTION-SAFETY-AUDIT.MD) bef
 - [PRODUCTION-SAFETY-AUDIT.MD](Documentation/PRODUCTION-SAFETY-AUDIT.MD) — production risk review and validation criteria.
 - [AGENTS.md](Documentation/AGENTS.md) — project rules and verification boundaries.
 
-Keep changes focused and retain .NET 8. Build locally before deployment; production runtime validation belongs to the authorized operator.
+Run the isolated offline checks documented in Operations on the Windows development machine. Keep changes focused and retain .NET 8. Build locally before deployment; production runtime validation belongs to the authorized operator.

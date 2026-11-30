@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Management;
+using System.Net;
+using System.Net.NetworkInformation;
 using ServerMonitoringWeb.Models;
 
 namespace ServerMonitoringWeb.Services;
@@ -18,12 +20,13 @@ internal static class WmiCollector
         {
             ManagementScope scope;
 
-            var isLocal =
-                !string.IsNullOrWhiteSpace(server.ComputerName) &&
-                string.Equals(
-                    server.ComputerName,
-                    Environment.MachineName,
-                    StringComparison.OrdinalIgnoreCase);
+            // Determine locality from the selected address, not hostname metadata.
+            // Interface enumeration is local; it sends no network probes.
+            var target = IPAddress.Parse(ipAddress);
+            var localAddresses = NetworkInterface.GetAllNetworkInterfaces()
+                .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
+                .Select(address => address.Address);
+            var isLocal = IsLocalAddress(target, localAddresses);
 
             if (isLocal)
             {
@@ -47,7 +50,6 @@ internal static class WmiCollector
             }
 
             scope.Connect();
-            scope.Connect();
 
             // Collect each metric independently.
             // One failed metric should not prevent other readings.
@@ -68,11 +70,22 @@ internal static class WmiCollector
         }
         catch (Exception ex)
         {
+            metrics.FailureCode = CollectionFailure.GetCode(ex);
             metrics.Warnings.Add(
-                $"WMI connection: {CollectionFailure.Describe(ex)}");
+                $"WMI connection or target identification: {CollectionFailure.Describe(ex)}");
         }
 
         return metrics;
+    }
+
+    internal static bool IsLocalAddress(IPAddress target, IEnumerable<IPAddress> localAddresses)
+    {
+        static IPAddress Normalize(IPAddress address) =>
+            address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+
+        target = Normalize(target);
+        return IPAddress.IsLoopback(target) ||
+            localAddresses.Any(address => Normalize(address).Equals(target));
     }
 
     private static void ReadMetric(
@@ -86,6 +99,9 @@ internal static class WmiCollector
         }
         catch (Exception ex)
         {
+            var code = CollectionFailure.GetCode(ex);
+            if (metrics.FailureCode is null || CollectionFailure.IsCredentialRejection(code))
+                metrics.FailureCode = code;
             metrics.Warnings.Add(
                 $"WMI {metricName}: {CollectionFailure.Describe(ex)}");
         }

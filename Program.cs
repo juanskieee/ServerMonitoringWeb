@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using System.Text;
+using System.Net;
 using System.Text.Json;
 using ServerMonitoringWeb.Models;
 using ServerMonitoringWeb.Services;
@@ -13,9 +13,9 @@ if (!OperatingSystem.IsWindows())
 
 // Collector mode is launched by CollectorProcess.
 // It performs one WMI collection and exits.
-if (await TryRunCollectorModeAsync(args))
+if (args.FirstOrDefault() == "--collect-once")
 {
-    return 0;
+    return await RunCollectorModeAsync(args);
 }
 
 var builder = WebApplication.CreateBuilder(args);
@@ -53,40 +53,32 @@ app.Run();
 
 return 0;
 
-static async Task<bool> TryRunCollectorModeAsync(
-    string[] args)
+static async Task<int> RunCollectorModeAsync(string[] args)
 {
-    if (args.Length != 2 ||
-        args[0] != "--collect-once")
+    if (args.Length != 2 || !IPAddress.TryParse(args[1], out _))
+        return 1;
+
+    // Redirected UTF-8 streams work without an attached Windows console.
+    // Malformed input cannot fall through to the web-host startup path.
+    try
     {
-        return false;
+        using var input = Console.OpenStandardInput();
+        var server = await JsonSerializer.DeserializeAsync<ServerDefinition>(input);
+        if (server is null || string.IsNullOrWhiteSpace(server.Username) ||
+            string.IsNullOrEmpty(server.Password))
+            return 1;
+
+        var metrics = WmiCollector.Collect(server, args[1]);
+        using var output = Console.OpenStandardOutput();
+        await JsonSerializer.SerializeAsync(output, metrics);
+        await output.FlushAsync();
+        return 0;
     }
-
-    Console.InputEncoding = Encoding.UTF8;
-    Console.OutputEncoding = Encoding.UTF8;
-
-    var input =
-        await Console.In.ReadToEndAsync();
-
-    var server =
-        JsonSerializer.Deserialize<ServerDefinition>(
-            input);
-
-    if (server is null)
+    catch (Exception ex) when (ex is JsonException or IOException or InvalidOperationException)
     {
-        Environment.ExitCode = 1;
-        return true;
+        // Do not write exception text or input JSON to stderr.
+        return 1;
     }
-
-    var metrics =
-        WmiCollector.Collect(
-            server,
-            args[1]);
-
-    Console.WriteLine(
-        JsonSerializer.Serialize(metrics));
-
-    return true;
 }
 
 static MonitoringOptions BuildMonitoringOptions(
@@ -133,7 +125,8 @@ static void RegisterServices(
     services.AddScoped<SnapshotStore>();
 
     // Runs the background monitoring loops.
-    services.AddHostedService<MonitoringWorker>();
+    services.AddSingleton<MonitoringWorker>();
+    services.AddHostedService<MonitoringWorker>(provider => provider.GetRequiredService<MonitoringWorker>());
 
     services.AddRazorPages();
 }

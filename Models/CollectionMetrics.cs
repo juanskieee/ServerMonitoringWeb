@@ -11,6 +11,9 @@ public sealed record CollectionMetrics
     // Fixed drives reported by the target server.
     public List<DiskMetrics> Disks { get; set; } = [];
 
+    // Numeric WMI failure code; explicit credential rejection takes priority.
+    public uint? FailureCode { get; set; }
+
     // Non-fatal collection warnings.
     // Partial metrics may still be available.
     public List<string> Warnings { get; set; } = [];

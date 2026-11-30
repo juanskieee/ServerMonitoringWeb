@@ -11,21 +11,20 @@ public sealed class MonitoringWorker(
     : BackgroundService
 {
     private DateTime? _lastHistoryCleanupDate;
+    private volatile string? _startupWarning = "Monitoring worker is starting.";
+    public string? StartupWarning => _startupWarning;
 
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
     {
-        try
-        {
-            store.Initialize();
-        }
-        catch (Exception ex)
-        {
-            logger.LogError("Storage initialization failed: {Failure}",
-                CollectionFailure.Describe(ex));
-            throw;
-        }
+        // Let the web host start even while storage access is unavailable.
+        await Task.Yield();
+        using var writerLease = await AcquireStorageAsync(stoppingToken);
+        if (writerLease is null)
+            return;
+        _startupWarning = null;
 
+        logger.LogInformation("Monitoring storage initialized and exclusive writer lease acquired.");
         logger.LogInformation(
             "Monitoring {Inventory}: ping every {Ping}s, details every {Details}s.",
             paths.Inventory,
@@ -42,6 +41,44 @@ public sealed class MonitoringWorker(
             RunChecksAsync(
                 collectDetails: true,
                 stoppingToken));
+    }
+
+    private async Task<FileStream?> AcquireStorageAsync(CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            FileStream? lease = null;
+            var stage = "Storage initialization (directory)";
+            try
+            {
+                Directory.CreateDirectory(paths.DataDirectory);
+                stage = "Storage initialization (exclusive writer lease)";
+                lease = new FileStream(Path.Combine(paths.DataDirectory, "collector.lock"),
+                    FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                stage = "Storage initialization (results)";
+                store.Initialize();
+                // Detect malformed results before collecting. Preserve them for
+                // approved operator recovery, rather than silently resetting.
+                store.ReadLatest([]);
+                return lease;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                lease?.Dispose();
+                var warning = $"{stage} failed: {CollectionFailure.Describe(ex)} Retrying in 15 seconds.";
+                if (_startupWarning != warning)
+                    logger.LogWarning("{Warning}", warning);
+                _startupWarning = warning;
+            }
+
+            try { await Task.Delay(TimeSpan.FromSeconds(15), cancellationToken); }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return null;
+            }
+        }
+
+        return null;
     }
 
     private async Task RunChecksAsync(
@@ -122,6 +159,9 @@ public sealed class MonitoringWorker(
         var enabledServers =
             inventory.Servers
                 .Where(server => server.Enabled);
+
+        if (collectDetails)
+            collector.PruneRetries(enabledServers);
 
         await Parallel.ForEachAsync(
             enabledServers,
