@@ -356,6 +356,9 @@ Spacing between sections is controlled by:
   Additional drives wrap into more rows; the drive area scrolls above 11em to keep
   the dashboard within the viewport.
 - On active cards, an empty list displays "Drive information unavailable" without inventing drives.
+- Drive capacity labels use decimal TB when total capacity is 1,000 GB or
+  more. Used and total capacity share the same display unit. Capacity rows can
+  grow when labels wrap within the scrollable drive area.
 - Each valid drive percentage renders a CSS fill with an accessible meter value.
   A reported drive with missing capacity displays an empty track, N/A, and
   "Capacity unavailable".

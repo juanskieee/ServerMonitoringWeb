@@ -170,8 +170,13 @@
                                         <p class="disk-capacity">
                                             @if (usedPercent is not null)
                                             {
-                                                @IndexModel.Value(disk.UsedGb, "F1")
-                                                <text>/ @IndexModel.Value(disk.SizeGb, "F1") GB used</text>
+                                                var useTerabytes = disk.SizeGb >= 1000;
+                                                var scale = useTerabytes ? 1000 : 1;
+                                                var format = useTerabytes ? "0.##" : "F1";
+                                                var unit = useTerabytes ? "TB" : "GB";
+
+                                                @IndexModel.Value(disk.UsedGb / scale, format)
+                                                <text>/ @IndexModel.Value(disk.SizeGb / scale, format) @unit used</text>
                                             }
                                             else
                                             {
