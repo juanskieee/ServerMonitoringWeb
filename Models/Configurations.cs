@@ -34,12 +34,6 @@ public sealed class MonitoringOptions
     [Range(1, 20)]
     public int MaxConcurrentChecks { get; set; } = 4;
 
-    // Temporary remote WMI identity diagnostic, scoped to one server.
-    public bool EnableWmiImpersonation { get; set; }
-    public string? WmiImpersonationServerId { get; set; }
-    public string? WmiImpersonationUsername { get; set; }
-    public string? WmiImpersonationPassword { get; set; }
-
     // Outage history uses UTC dates; retention includes today's file.
     [Range(1, 365)]
     public int HistoryRetentionDays { get; set; } = 7;
