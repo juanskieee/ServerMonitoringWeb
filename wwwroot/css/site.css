@@ -523,7 +523,7 @@ h1 {
   grid-template-rows:
     calc(var(--font-md) * 1.4)
     0.625rem
-    calc(var(--font-sm) * 2.0);
+    minmax(calc(var(--font-sm) * 2), max-content);
 
   gap: 0.125em;
 }
