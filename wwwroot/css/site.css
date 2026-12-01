@@ -331,6 +331,12 @@ h1 {
   grid-row: 2;
 }
 
+.card-online .card-empty-icon {
+  width: 7rem;
+  height: 7rem;
+  color: var(--success);
+}
+
 .card-empty-state-error .card-empty-icon {
   color: var(--danger);
   opacity: calc(0.15 + 0.85 * var(--error-blink-on, 1));
@@ -366,46 +372,6 @@ h1 {
   overflow-wrap: anywhere;
 }
 
-.ping-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25em;
-    color: var(--muted);
-
-    font-size: var(--font-sm);
-    font-weight: 700;
-}
-
-.ping-badge-online {
-  color: var(--success);
-}
-
-.ping-badge-error {
-  color: var(--danger);
-}
-
-.ping-icon {
-    width: 1.25em;
-    height: 1.25em;
-    flex-shrink: 0;
-    display: block;
-}
-
-.server-header-status {
-  display: grid;
-  grid-template-rows: 1.25em auto;
-  align-self: stretch;
-  align-items: center;
-  align-content: center;
-  justify-items: center;
-  gap: 0.5em;
-  font-size: var(--font-sm);
-}
-
-.server-header-status .status {
-  grid-row: 2;
-}
-
 .ip-addresses {
   margin: 0.125em 0 0;
   font-size: var(--font-sm);
@@ -428,7 +394,6 @@ h1 {
 
   min-height: 1.75em;
   padding: 0.375em 0.5em;
-  margin-bottom: 0.5rem;
 
   border: 1px solid var(--status-border);
   border-radius: 8px;
