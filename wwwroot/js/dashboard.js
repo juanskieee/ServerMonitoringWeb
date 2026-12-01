@@ -99,14 +99,35 @@
     }
   }
 
+  function updateDiskCapacityLabels() {
+    const labels = [...dashboardContent.querySelectorAll(".disk-capacity-used")];
+
+    for (const used of labels) {
+      used.hidden = false;
+    }
+
+    const wraps = labels.map(used =>
+      used.getBoundingClientRect().top >
+      used.previousElementSibling.getBoundingClientRect().top + 1
+    );
+
+    labels.forEach((used, index) => {
+      used.hidden = wraps[index];
+    });
+  }
+
   function initializeDashboard() {
     document.addEventListener("click", updateWarningSound);
     document.addEventListener("keydown", updateWarningSound);
 
-    const resizeObserver = new ResizeObserver(updateDonutGuides);
+    const resizeObserver = new ResizeObserver(() => {
+      updateDonutGuides();
+      updateDiskCapacityLabels();
+    });
     resizeObserver.observe(dashboardContent);
 
     logDiagnostics(dashboardContent.querySelector("[data-card-response]"));
+    updateDiskCapacityLabels();
     updateDonutGuides();
     animateInitialRings(dashboardContent);
     dashboardContent
@@ -379,6 +400,7 @@
     logDiagnostics(incomingResponse);
     currentResponse.dataset.diagnostics = incomingResponse.dataset.diagnostics;
     updateServerCards(currentResponse, incomingResponse);
+    updateDiskCapacityLabels();
     updateDonutGuides();
     updateWarningSound();
   }
