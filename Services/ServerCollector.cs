@@ -175,7 +175,13 @@ public sealed class ServerCollector(
                     metrics.Disks.Any(disk => disk.UsedPercent is >= 0 and <= 100);
 
                 if (hasMetrics)
-                    snapshot = snapshot with { LastMetricsUtc = DateTimeOffset.UtcNow };
+                {
+                    snapshot = snapshot with
+                    {
+                        LastMetricsUtc = DateTimeOffset.UtcNow,
+                        UsedConfiguredWmiCredentials = metrics.UsedConfiguredWmiCredentials
+                    };
+                }
 
                 if (CollectionFailure.IsCredentialRejection(metrics.FailureCode))
                 {
