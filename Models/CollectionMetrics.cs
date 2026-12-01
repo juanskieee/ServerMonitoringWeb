@@ -5,9 +5,6 @@ public sealed record CollectionMetrics
     // True when a remote WMI connection succeeded with the inventory credentials.
     public bool UsedConfiguredWmiCredentials { get; set; }
 
-    // Child-process diagnostics for server logs only.
-    public WmiImpersonationTrace? ImpersonationTrace { get; set; }
-
     // Total CPU utilization percentage (0-100).
     public double? CpuPercent { get; set; }
 
@@ -24,5 +21,3 @@ public sealed record CollectionMetrics
     // Partial metrics may still be available.
     public List<string> Warnings { get; set; } = [];
 }
-
-public sealed record WmiImpersonationTrace(string OriginalIdentity, string? ImpersonatedIdentity);

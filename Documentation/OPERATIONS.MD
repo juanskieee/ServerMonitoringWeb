@@ -130,38 +130,6 @@ has a separate five-second wait/drain budget. Synchronous process start/kill may
 exceed it; an unconfirmed child exit suspends further launches for this host.
 Investigate privately and confirm no surviving child before an approved restart.
 
-### Compare WMI identities under IIS
-
-This temporary diagnostic is off by default. Keep the deployed inventory,
-target IP or hostname, and WMI credentials fixed for both runs.
-
-1. Set `Monitoring__EnableWmiImpersonation=false` in the application
-   configuration, restart the monitoring application, and record the normal
-   connection result for one affected server.
-2. Set `Monitoring__EnableWmiImpersonation=true` and
-   `Monitoring__WmiImpersonationServerId` to that server's inventory ID.
-   Supply `Monitoring__WmiImpersonationUsername` (a qualified Windows username
-   or UPN) and `Monitoring__WmiImpersonationPassword` through the deployment's
-   approved secret configuration. These identify the Windows account to impersonate
-   on the monitoring host. The connection still uses the target credentials from
-   `servers.json`. Restart the monitoring application.
-3. In the application server logs, find `WMI impersonation target`. Compare the
-   original identity, impersonated identity, connection result, usable metrics,
-   and failure code. These diagnostics describe completed collector attempts.
-   Names and targets belong in internal logs. A failure to establish the
-   impersonated identity leaves the WMI comparison inconclusive.
-4. Disable the flag and remove the diagnostic credentials after the comparison.
-   Restart the monitoring application to apply the settings.
-
-If the connection succeeds only with impersonation and the other settings match,
-the Windows context is a factor on this host. For a permanent solution, prefer
-an approved, dedicated, least-privileged domain identity for this application's
-IIS pool if Windows administrators can scope its filesystem and WMI access.
-Validate that configuration separately. Per-call impersonation is an option
-when the application identity must stay fixed, provided the deployment can
-safely manage the additional credential. A repeated WMI denial after successful
-impersonation leaves the cause open.
-
 ### CPU unavailable while RAM or disk data is present
 
 A successful connection does not guarantee valid CPU counters. The collector first
