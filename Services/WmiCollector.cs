@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Management;
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Security.Principal;
 using ServerMonitoringWeb.Models;
 
 namespace ServerMonitoringWeb.Services;
@@ -12,15 +13,14 @@ internal static class WmiCollector
     // remote machines, services, configuration, or operating-system settings.
     public static CollectionMetrics Collect(
         ServerDefinition server,
-        string ipAddress)
+        string ipAddress,
+        WmiImpersonationCredentials? impersonation)
     {
         var metrics = new CollectionMetrics();
         var stage = "WMI target identification (local interface enumeration)";
 
         try
         {
-            ManagementScope scope;
-
             // A configured WMI hostname uses the explicit remote credentials.
             // Without it, retain IP-based local detection.
             var isLocal = server.WmiHostName is null &&
@@ -30,6 +30,36 @@ internal static class WmiCollector
                         .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
                         .Select(address => address.Address));
 
+            if (!isLocal && impersonation is not null)
+            {
+                stage = "WMI diagnostic impersonation";
+                using var original = WindowsIdentity.GetCurrent();
+                var originalName = original.Name;
+                metrics.ImpersonationTrace = new(originalName, null);
+                WindowsLogon.RunImpersonated(impersonation, () =>
+                {
+                    using var current = WindowsIdentity.GetCurrent();
+                    metrics.ImpersonationTrace = new(originalName, current.Name);
+                    ConnectAndRead(isLocal);
+                });
+            }
+            else
+            {
+                ConnectAndRead(isLocal);
+            }
+        }
+        catch (Exception ex)
+        {
+            metrics.FailureCode = CollectionFailure.GetCode(ex);
+            metrics.Warnings.Add(
+                $"{stage}: {CollectionFailure.Describe(ex)}");
+        }
+
+        return metrics;
+
+        void ConnectAndRead(bool isLocal)
+        {
+            ManagementScope scope;
             if (isLocal)
             {
                 stage = "WMI local connection (host identity)";
@@ -58,31 +88,11 @@ internal static class WmiCollector
             scope.Connect();
             metrics.UsedConfiguredWmiCredentials = !isLocal;
 
-            // Collect each metric independently.
-            // One failed metric should not prevent other readings.
-            ReadMetric(
-                "CPU",
-                () => CollectCpu(scope, metrics, isLocal),
-                metrics);
-
-            ReadMetric(
-                "RAM",
-                () => CollectMemory(scope, metrics),
-                metrics);
-
-            ReadMetric(
-                "Disks",
-                () => CollectDisks(scope, metrics),
-                metrics);
+            // A metric failure does not prevent reads from the other providers.
+            ReadMetric("CPU", () => CollectCpu(scope, metrics, isLocal), metrics);
+            ReadMetric("RAM", () => CollectMemory(scope, metrics), metrics);
+            ReadMetric("Disks", () => CollectDisks(scope, metrics), metrics);
         }
-        catch (Exception ex)
-        {
-            metrics.FailureCode = CollectionFailure.GetCode(ex);
-            metrics.Warnings.Add(
-                $"{stage}: {CollectionFailure.Describe(ex)}");
-        }
-
-        return metrics;
     }
 
     internal static bool IsLocalAddress(IPAddress target, IEnumerable<IPAddress> localAddresses)

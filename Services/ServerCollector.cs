@@ -14,7 +14,8 @@ public sealed class ServerCollector(
 
     // The internal overload permits synthetic collection in offline tests.
     private readonly Func<ServerDefinition, string, TimeSpan, CancellationToken,
-        Task<CollectionMetrics>> _collect = CollectorProcess.CollectAsync;
+        Task<CollectionMetrics>> _collect = (server, address, timeout, cancellationToken) =>
+            CollectorProcess.CollectAsync(server, address, timeout, options, cancellationToken);
 
     internal ServerCollector(MonitoringOptions options, ILogger<ServerCollector> logger,
         Func<ServerDefinition, string, TimeSpan, CancellationToken, Task<CollectionMetrics>> collect)
@@ -183,6 +184,18 @@ public sealed class ServerCollector(
                     };
                 }
 
+                if (metrics.ImpersonationTrace is { } trace)
+                {
+                    logger.LogInformation(
+                        "{ServerId}: WMI impersonation target {WmiTarget}; original identity {OriginalIdentity}; " +
+                        "impersonated identity {ImpersonatedIdentity}; connected {Connected}; " +
+                        "usable metrics {UsableMetrics}; failure code {FailureCode}",
+                        server.Id, server.WmiHostName ?? address, trace.OriginalIdentity,
+                        trace.ImpersonatedIdentity ?? "not established",
+                        metrics.UsedConfiguredWmiCredentials, hasMetrics,
+                        metrics.FailureCode is uint code ? $"0x{code:X8}" : "none");
+                }
+
                 if (CollectionFailure.IsCredentialRejection(metrics.FailureCode))
                 {
                     var suspensionWarning = $"WMI suspended after explicit credential rejection or account lockout (0x{metrics.FailureCode:X8}). Verify credentials; update inventory or restart only after approval.";
@@ -191,7 +204,8 @@ public sealed class ServerCollector(
                     break;
                 }
 
-                if (hasMetrics)
+                // A failed LogonUser attempt is independent of the target IP.
+                if (hasMetrics || metrics.ImpersonationTrace is { ImpersonatedIdentity: null })
                     break;
             }
             catch (OperationCanceledException)

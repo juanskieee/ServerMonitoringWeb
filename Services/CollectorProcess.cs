@@ -19,13 +19,26 @@ internal static class CollectorProcess
         ServerDefinition server,
         string ipAddress,
         TimeSpan timeout,
+        MonitoringOptions options,
         CancellationToken cancellationToken)
     {
-        var serverJson = JsonSerializer.Serialize(server);
+        var useImpersonation = options.EnableWmiImpersonation &&
+            string.Equals(server.Id, options.WmiImpersonationServerId, StringComparison.OrdinalIgnoreCase);
+        var request = new CollectorRequest
+        {
+            Server = server,
+            Impersonation = useImpersonation
+                ? new WmiImpersonationCredentials
+                {
+                    Username = options.WmiImpersonationUsername!,
+                    Password = options.WmiImpersonationPassword!
+                }
+                : null
+        };
         ProcessStartInfo startInfo;
         try { startInfo = CreateStartInfo(["--collect-once", ipAddress]); }
         catch (Exception ex) { throw new CollectorProcessException("Collector launch configuration", ex); }
-        var (exitCode, output) = await RunAsync(startInfo, serverJson, timeout, cancellationToken);
+        var (exitCode, output) = await RunAsync(startInfo, JsonSerializer.Serialize(request), timeout, cancellationToken);
 
         if (exitCode != 0)
             throw new CollectorProcessException($"Collector exit: nonzero exit code {exitCode}.");
@@ -238,6 +251,12 @@ internal static class CollectorProcess
 
         return startInfo;
     }
+}
+
+internal sealed class CollectorRequest
+{
+    public required ServerDefinition Server { get; init; }
+    public WmiImpersonationCredentials? Impersonation { get; init; }
 }
 
 // Only fixed diagnostic labels and safe exception summaries are passed here.

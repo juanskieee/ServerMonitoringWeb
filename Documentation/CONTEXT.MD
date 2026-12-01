@@ -136,6 +136,15 @@ Default structure:
   Synchronous Windows process start/kill and remote-provider cancellation are not
   guaranteed by that deadline. If direct child exit cannot be confirmed, further
   launches are suspended until host restart. No kill-on-parent-exit ownership exists.
+- The temporary `Monitoring:EnableWmiImpersonation` diagnostic defaults to
+  disabled and applies to one configured inventory ID. The remote collector
+  uses a separate configured Windows logon token around WMI scope creation,
+  connection, and synchronous queries. The existing WMI credentials, packet
+  privacy, and failure handling still apply. A failed impersonation attempt
+  stops collection for that attempt. The parent writes the target and both
+  identities to server logs from the child's structured response. The
+  impersonation password stays in configuration and the private stdin request.
+  Live IIS identity comparison remains operator-verified.
 - Optional `WmiHostName` selects one remote WMI attempt by DNS name per eligible
   details cycle, using the configured credentials and packet privacy.
   Ping continues to use inventory IPs. With the field absent, WMI retains
