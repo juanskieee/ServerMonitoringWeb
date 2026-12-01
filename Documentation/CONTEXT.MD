@@ -227,6 +227,12 @@ Default structure:
 
 ## Browser diagnostics
 
+- In Development, a successful remote WMI collection with usable metrics
+  logs the configured username in the browser console. The line describes
+  the username submitted by the collector. Windows Security logs identify
+  the account accepted by the target. The password is never sent to the browser.
+  Local WMI uses the host identity and omits the username diagnostic.
+
 - No visible technical notice panel or refresh-error overlay. The existing card
   response carries Razor-encoded JSON with safe host type/PID, logical file names, monitoring settings, worker state, inventory, storage, freshness and live per-loop/per-entry failure summaries. The browser developer console logs new/changed diagnostics,
   clears and refresh failures/recovery; identical messages are not repeated on
