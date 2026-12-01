@@ -9,11 +9,6 @@
             var emptyStateMessage = card.EmptyStateMessage;
             var showPingLog = card.ShowReadings || card.HasAlert;
 
-            var responseTimeMs =
-                card.ShowReadings
-                    ? snapshot.ResponseTimeMs
-                    : null;
-
             <article class="server-card card-@card.StateClass"
                      data-server-id="@server.Id"
                      aria-labelledby="name-@server.Id">
@@ -39,37 +34,9 @@
                         </p>
                     </div>
 
-                    <div class="server-header-status">
-
-                        @if (responseTimeMs is not null || card.HasAlert)
-                        {
-                            <span class="ping-badge ping-badge-@card.StateClass"
-                                  aria-label="@(responseTimeMs is null ? $"Ping unavailable ({card.State})" : $"Ping: {IndexModel.Value(responseTimeMs, "F0")} ms")">
-                                @IndexModel.Value(responseTimeMs, "F0")
-                                @if (responseTimeMs is not null)
-                                {
-                                    <small>ms</small>
-                                }
-
-                                <svg class="ping-icon"
-                                     viewBox="0 0 24 24"
-                                     aria-hidden="true">
-                                    <path fill="currentColor"
-                                          d="M3 17h3v4H3v-4zm5-4h3v8H8v-8zm5-4h3v12h-3V9zm5-4h3v16h-3V5z" />
-                                    @if (responseTimeMs is null)
-                                    {
-                                        <path d="M3 3 21 21" fill="none" stroke="var(--error-background, var(--surface))" stroke-width="5" stroke-linecap="round" />
-                                        <path d="M3 3 21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                                    }
-                                </svg>
-                            </span>
-                        }
-
-                        <span class="status status-@card.StateClass">
-                            @card.State
-                        </span>
-
-                    </div>
+                    <span class="status status-@card.StateClass">
+                        @card.State
+                    </span>
 
                 </header>
 
@@ -94,6 +61,11 @@
                             {
                                 <circle cx="12" cy="12" r="9" />
                                 <path d="m9 9 6 6m0-6-6 6" />
+                            }
+                            else if (card.ShowReadings)
+                            {
+                                <circle cx="12" cy="12" r="9" />
+                                <path d="m8 12 2.75 2.75L16 9.5" />
                             }
                             else
                             {

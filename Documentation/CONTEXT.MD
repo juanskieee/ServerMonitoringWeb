@@ -281,14 +281,8 @@ Implementation principles:
 - No glow effects
 - No badge shadows
 
-### Ping Badges
-
-- A green ping badge displays a real response time only for enabled, online servers.
-- Error cards retain the original red N/A ping badge with crossed-out signal bars.
-- Paused/checking cards and online cards without a response time omit the ping
-  badge. Real zero remains a valid `0 ms`.
-- A reserved header grid row keeps status badges and heading dividers aligned with
-  active cards when the ping badge is absent.
+- Each card header vertically centers one connectivity status badge beside the
+  server identity. Response times appear in the ping log.
 
 ---
 
@@ -309,22 +303,23 @@ Spacing between sections is controlled by:
 ### Empty States
 
 - Paused/checking cards and online cards without usable resource readings replace
-  utilization with a centered inline SVG and a short message. Icons and messages
-  use the existing muted theme color in both themes, except the red icon on
-  all error cards.
+  utilization with a centered inline SVG and a short message. Online cards
+  without metrics use a larger green check-in-circle. Error icons are red, and
+  waiting and paused icons are muted.
 
 | Condition | Message and icon | Ping log |
 |-----------|------------------|----------|
 | Inventory entry disabled, even if saved readings exist | Monitoring Paused; existing pause-in-circle icon | Hidden |
 | Enabled, with no ping result yet | Waiting for First Scan; crossed-out Wi-Fi icon | Hidden |
-| Online, with no usable CPU, RAM, or drive percentage | Metrics Unavailable; crossed-out Wi-Fi icon | Visible |
+| Online, with no usable CPU, RAM, or drive percentage | Metrics Unavailable; large green check-in-circle | Visible |
 | Enabled, ping failed, regardless of credentials or saved metrics | Ping Failed; red cross-in-circle icon matching the paused icon's outline | Visible |
 
 - Only percentages from 0 through 100 are usable. Zero is valid; null, NaN,
   infinity, and out-of-range values do not prevent an empty state. A usable
   partial metric result keeps the active layout.
 - Empty cards render no donut, metric labels, or drive placeholders. The server
-  identity, connectivity status, and any real online ping time remain visible.
+  identity and connectivity status remain visible. Response times are shown in
+  the ping log when available.
 - Every error card shows the icon/message and ping log. No error card renders a
   donut, resource labels, or drive information, including servers with credentials
   and saved metrics. Error status/audio depend exclusively on failed
@@ -339,8 +334,8 @@ Spacing between sections is controlled by:
 - Error cards blink their red border and tinted background on an 800ms CSS cycle.
   The same animation supplies the ping-log panel's border color and the icon's
   opacity. The panel keeps its normal theme background throughout the cycle; only
-  its border blinks. The crossed-out ping badge's backing matches the animated card
-  surface. Colors follow the current theme, including while switching themes.
+  its border blinks. Colors follow the current theme, including while
+  switching themes.
   Only a numeric on/off phase is animated; background/border colors resolve from
   the current theme outside the keyframes, so active errors adapt immediately to
   a theme switch without retaining colors from the previous theme.
