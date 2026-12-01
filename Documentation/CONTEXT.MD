@@ -356,7 +356,9 @@ Spacing between sections is controlled by:
   Additional drives wrap into more rows; the drive area scrolls above 11em to keep
   the dashboard within the viewport.
 - On active cards, an empty list displays "Drive information unavailable" without inventing drives.
-  A reported drive with missing capacity displays N/A and "Capacity unavailable".
+- Each valid drive percentage renders a CSS fill with an accessible meter value.
+  A reported drive with missing capacity displays an empty track, N/A, and
+  "Capacity unavailable".
 - The DISK gauge uses the arithmetic mean of valid per-drive used percentages
   (`ServerSnapshot.DiskUsedPercent`), not capacity-weighted utilization.
   Offline/paused readings remain hidden.

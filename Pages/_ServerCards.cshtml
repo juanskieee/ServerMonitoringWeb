@@ -148,15 +148,18 @@
 
                                         @if (usedPercent is not null)
                                         {
-                                            <meter
-                                                class="disk-bar"
-                                                min="0"
-                                                max="100"
-                                                value="@IndexModel.Value(usedPercent, "0.###")"
-                                                aria-label="@($"Disk {disk.Name} used")">
+                                            var meterValue = IndexModel.Value(usedPercent, "0.###");
 
-                                                @IndexModel.Value(usedPercent, "F1")%
-                                            </meter>
+                                            <div class="disk-bar"
+                                                 role="meter"
+                                                 aria-label="@($"Disk {disk.Name} used")"
+                                                 aria-valuemin="0"
+                                                 aria-valuemax="100"
+                                                 aria-valuenow="@meterValue">
+                                                <span class="disk-bar-fill"
+                                                      style="width: @(meterValue)%"
+                                                      aria-hidden="true"></span>
+                                            </div>
                                         }
                                         else
                                         {
