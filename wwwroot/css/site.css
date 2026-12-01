@@ -525,6 +525,10 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+.disk-capacity-used {
+  white-space: nowrap;
+}
+
 .ping-log-section {
   min-width: 0;
   padding: 0.5em 0.75em;

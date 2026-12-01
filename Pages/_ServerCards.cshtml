@@ -148,7 +148,7 @@
                                                 var unit = useTerabytes ? "TB" : "GB";
 
                                                 @IndexModel.Value(disk.UsedGb / scale, format)
-                                                <text>/ @IndexModel.Value(disk.SizeGb / scale, format) @unit used</text>
+                                                <text>/ @IndexModel.Value(disk.SizeGb / scale, format) <span>@unit</span> <span class="disk-capacity-used">used</span></text>
                                             }
                                             else
                                             {
