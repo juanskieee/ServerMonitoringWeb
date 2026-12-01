@@ -8,7 +8,8 @@ public sealed class MonitoringWorker(
     MonitoringOptions options,
     ResultStore store,
     ServerCollector collector,
-    ILogger<MonitoringWorker> logger)
+    ILogger<MonitoringWorker> logger,
+    IHostEnvironment environment)
     : BackgroundService
 {
     private DateTime? _lastHistoryCleanupDate;
@@ -230,6 +231,13 @@ public sealed class MonitoringWorker(
 
                         // Only current collector/retry warnings, never raw saved warnings.
                         SetDiagnostic(loop, server.Id, "collection", "warn", metrics.CollectionWarning);
+                        if (environment.IsDevelopment())
+                        {
+                            SetDiagnostic(loop, server.Id, "WMI account", "info",
+                                metrics.UsedConfiguredWmiCredentials
+                                    ? $"Remote WMI returned usable metrics using configured username '{server.Username}'."
+                                    : null);
+                        }
 
                         stage = "Save metrics results (storage)";
                         await store.SaveMetricsAsync(server, metrics, cancellation);

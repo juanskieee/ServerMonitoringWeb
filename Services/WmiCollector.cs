@@ -56,6 +56,7 @@ internal static class WmiCollector
             }
 
             scope.Connect();
+            metrics.UsedConfiguredWmiCredentials = !isLocal;
 
             // Collect each metric independently.
             // One failed metric should not prevent other readings.

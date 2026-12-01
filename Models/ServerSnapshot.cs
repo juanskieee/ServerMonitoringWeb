@@ -4,6 +4,9 @@ namespace ServerMonitoringWeb.Models;
 
 public sealed record ServerSnapshot
 {
+    [JsonIgnore]
+    internal bool UsedConfiguredWmiCredentials { get; init; }
+
     // Unique inventory identifier.
     public required string ServerId { get; init; }
 
