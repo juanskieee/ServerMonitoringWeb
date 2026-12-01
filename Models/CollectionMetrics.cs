@@ -2,6 +2,9 @@ namespace ServerMonitoringWeb.Models;
 
 public sealed record CollectionMetrics
 {
+    // True when a remote WMI connection succeeded with the inventory credentials.
+    public bool UsedConfiguredWmiCredentials { get; set; }
+
     // Total CPU utilization percentage (0-100).
     public double? CpuPercent { get; set; }
 
