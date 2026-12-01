@@ -93,8 +93,9 @@
       }
     }
 
-    for (const diskMeter of cardElement.querySelectorAll("meter.disk-bar")) {
-      diskMeter.className = `disk-bar ${getUsageState(diskMeter.value)}`;
+    for (const diskMeter of cardElement.querySelectorAll(".disk-bar[aria-valuenow]")) {
+      const percent = Number(diskMeter.getAttribute("aria-valuenow"));
+      diskMeter.className = `disk-bar ${getUsageState(percent)}`;
     }
   }
 
