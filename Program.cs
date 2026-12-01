@@ -63,12 +63,12 @@ static async Task<int> RunCollectorModeAsync(string[] args)
     try
     {
         using var input = Console.OpenStandardInput();
-        var server = await JsonSerializer.DeserializeAsync<ServerDefinition>(input);
-        if (server is null || string.IsNullOrWhiteSpace(server.Username) ||
+        var request = await JsonSerializer.DeserializeAsync<CollectorRequest>(input);
+        if (request?.Server is not { } server || string.IsNullOrWhiteSpace(server.Username) ||
             string.IsNullOrEmpty(server.Password))
             return 1;
 
-        var metrics = WmiCollector.Collect(server, args[1]);
+        var metrics = WmiCollector.Collect(server, args[1], request.Impersonation);
         using var output = Console.OpenStandardOutput();
         await JsonSerializer.SerializeAsync(output, metrics);
         await output.FlushAsync();
@@ -95,6 +95,16 @@ static MonitoringOptions BuildMonitoringOptions(
         options,
         new ValidationContext(options),
         validateAllProperties: true);
+
+    if (options.EnableWmiImpersonation &&
+        (string.IsNullOrWhiteSpace(options.WmiImpersonationServerId) ||
+         !WindowsLogon.IsQualifiedUsername(options.WmiImpersonationUsername) ||
+         string.IsNullOrEmpty(options.WmiImpersonationPassword) ||
+         options.WmiImpersonationPassword.Contains('\0')))
+    {
+        throw new InvalidOperationException(
+            "Enabled WMI impersonation requires a pilot server ID, a DOMAIN\\User or UPN username, and a password.");
+    }
 
     return options;
 }
