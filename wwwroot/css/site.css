@@ -356,7 +356,7 @@ h1 {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.25em;
-  padding-bottom: 0.25em;
+  padding-bottom: 0.50em;
   border-bottom: 1px solid var(--line);
 }
 

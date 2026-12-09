@@ -9,7 +9,7 @@
       ],
       "ComputerName": "APCS-SERVER-WEB",
       "Enabled": true,
-      "Username": "APCS-SERVER-WEB\\Administrator",
+      "Username": "Administrator",
       "Password": "Nas2023@xYz!9kL"
     },
     {
@@ -21,7 +21,7 @@
       ],
       "ComputerName": "APCS-SERVER-SV",
       "Enabled": true,
-      "Username": "APCS-SERVER-SV\\Administrator",
+      "Username": "Administrator",
       "Password": "s3lc0n@dm!n"
     },
     {
@@ -96,4 +96,4 @@
       "Password": "@Lp$s3rv3r"
     }
   ]
-}
+} 

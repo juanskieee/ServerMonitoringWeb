@@ -169,7 +169,7 @@ public sealed record ServerCard(
                 return "Waiting for First Scan";
             }
 
-            return HasUsableMetrics ? null : "Metrics Unavailable";
+            return HasUsableMetrics ? null : "Ping Only - Server Alive";
         }
     }
 
