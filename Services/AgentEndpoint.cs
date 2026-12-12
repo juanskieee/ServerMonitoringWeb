@@ -16,9 +16,10 @@ internal static class AgentEndpoint
     {
         if (!inbox.Configured)
             return Results.NotFound();
-        if (!context.Request.IsHttps)
+        if (!context.Request.IsHttps && !inbox.AllowHttp)
             return Results.StatusCode(403);
-        if (!inbox.Authenticate(serverId, context.Request.Headers.Authorization.ToString()))
+        var authorization = context.Request.Headers.Authorization.ToString();
+        if (!inbox.CanAuthenticate(serverId, authorization))
             return Results.Unauthorized();
         if (worker.StartupWarning is not null)
             return Results.StatusCode(503);
@@ -26,12 +27,6 @@ internal static class AgentEndpoint
             return Results.StatusCode(415);
         if (context.Request.ContentLength > MaxBody)
             return Results.StatusCode(413);
-
-        var inventory = InventoryConfiguration.Load(paths.Inventory);
-        var server = inventory.IsValid ? inventory.Servers.SingleOrDefault(server => inbox.Matches(server) &&
-            string.Equals(server.Id, serverId, StringComparison.OrdinalIgnoreCase)) : null;
-        if (server is null)
-            return Results.NotFound();
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
         deadline.CancelAfter(TimeSpan.FromSeconds(5));
@@ -46,7 +41,17 @@ internal static class AgentEndpoint
                     return Results.StatusCode(413);
                 body.Write(buffer, 0, count);
             }
-            var report = JsonSerializer.Deserialize<AgentReport>(body.ToArray(), JsonOptions);
+            var payload = body.ToArray();
+            if (!inbox.Authenticate(serverId, authorization, payload))
+                return Results.Unauthorized();
+
+            var inventory = InventoryConfiguration.Load(paths.Inventory);
+            var server = inventory.IsValid ? inventory.Servers.SingleOrDefault(server => inbox.Matches(server) &&
+                string.Equals(server.Id, serverId, StringComparison.OrdinalIgnoreCase)) : null;
+            if (server is null)
+                return Results.NotFound();
+
+            var report = JsonSerializer.Deserialize<AgentReport>(payload, JsonOptions);
             if (report is null || !AgentInbox.IsValid(report, DateTimeOffset.UtcNow))
                 return Results.BadRequest();
             return inbox.TryAccept(server, report, DateTimeOffset.UtcNow)

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using ServerMonitoringWeb.Models;
 
 namespace ServerMonitoringWeb.Services;
@@ -15,6 +13,7 @@ public sealed class AgentInbox
 
     public AgentInbox(IConfiguration config)
     {
+        AllowHttp = config.GetValue<bool>("AgentAllowHttp");
         var entries = config.GetSection("AgentTokens").GetChildren()
             .Where(entry => entry.Key.Length is > 0 and <= 64 &&
                 entry.Key.All(c => char.IsAsciiLetterOrDigit(c) || c == '-' || c == '_') &&
@@ -26,15 +25,19 @@ public sealed class AgentInbox
             .ToDictionary(entry => entry.Key, entry => entry.Value!, StringComparer.OrdinalIgnoreCase);
     }
 
+    internal bool AllowHttp { get; }
     internal bool Configured => _tokens.Count > 0;
     internal bool Matches(ServerDefinition server) =>
         server.Enabled && server.UseAgent && _tokens.ContainsKey(server.Id);
 
-    internal bool Authenticate(string serverId, string authorization) =>
-        _tokens.TryGetValue(serverId, out var token) && authorization.Length == 71 &&
-        authorization.StartsWith("Bearer ", StringComparison.Ordinal) &&
-        CryptographicOperations.FixedTimeEquals(
-            Encoding.UTF8.GetBytes(authorization[7..]), Encoding.UTF8.GetBytes(token));
+    internal bool CanAuthenticate(string serverId, string authorization) =>
+        _tokens.ContainsKey(serverId) && authorization.Length == 74 &&
+        authorization.StartsWith("AgentHmac ", StringComparison.Ordinal) &&
+        authorization[10..].All(Uri.IsHexDigit);
+
+    internal bool Authenticate(string serverId, string authorization, byte[] payload) =>
+        CanAuthenticate(serverId, authorization) &&
+        AgentSignature.Verify(_tokens[serverId], serverId, payload, authorization[10..]);
 
     internal static bool IsValid(AgentReport report, DateTimeOffset now)
     {

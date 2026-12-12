@@ -1,5 +1,5 @@
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
+using System.Text.Json;
 using System.Runtime.InteropServices;
 using ServerMonitoringWeb.Models;
 using ServerMonitoringWeb.Services;
@@ -16,7 +16,8 @@ internal sealed class AgentWorker(AgentSettings settings, ILogger<AgentWorker> l
         {
             Timeout = TimeSpan.FromSeconds(5)
         };
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", settings.Token);
+        var serverId = settings.Endpoint.Segments[^1];
+        var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -47,10 +48,14 @@ internal sealed class AgentWorker(AgentSettings settings, ILogger<AgentWorker> l
                     }
                 }
                 var report = new AgentReport(DateTimeOffset.UtcNow, cpu, ram, disks);
+                var payload = JsonSerializer.SerializeToUtf8Bytes(report, jsonOptions);
                 using var request = new HttpRequestMessage(HttpMethod.Post, settings.Endpoint)
                 {
-                    Content = JsonContent.Create(report)
+                    Content = new ByteArrayContent(payload)
                 };
+                request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+                request.Headers.Authorization = new AuthenticationHeaderValue("AgentHmac",
+                    AgentSignature.Sign(settings.Token, serverId, payload));
                 using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stoppingToken);
                 if (!response.IsSuccessStatusCode)
                 {
