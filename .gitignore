@@ -10,3 +10,4 @@ artifacts/
 credentials.dat
 collector.lock
 logs/
+**/agentsettings.json

@@ -31,6 +31,10 @@ public sealed record ServerDefinition
     // Enables or pauses monitoring for this server.
     public bool Enabled { get; init; }
 
+    // Agent collection is opt-in; existing WMI revisions stay unchanged.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseAgent { get; init; }
+
     // Configuration fingerprint used to invalidate outdated snapshots.
     public string GetRevision() =>
         Convert.ToHexString(

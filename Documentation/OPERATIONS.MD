@@ -745,3 +745,18 @@ The application does not modify target systems.
 
 Runtime network and IIS verification remains the responsibility of the authorized operator.
 Do not infer target failure from an off-network development environment.
+
+## Optional local metrics agent — isolated pilot only
+
+The agent is disabled by default. Before any production installation, obtain owner/security approval, verify supported OS/runtime (the prescribed .NET 8 is out of support as of November 10, 2026), compatible x64 Windows, trusted HTTPS, approved outbound routing and an administrator-protected installation directory. Do not weaken IIS authentication, TLS, or network security. See https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core and https://learn.microsoft.com/en-us/dotnet/core/install/windows.
+
+Build the web solution and publish the agent separately on the authorized development PC:
+
+```powershell
+dotnet build .\ServerMonitoringWeb.sln --nologo
+dotnet publish .\Agent\ServerMonitoringAgent.csproj -c Release -r win-x64 --self-contained true -o .\artifacts\agent
+```
+
+Review build output; use only an approved signed/verified package. The output contains the single executable, example configuration and installation/removal batch files. Rename/copy the example to `agentsettings.json` in a dedicated local protected folder, never Git. Generate a unique cryptographically random 32-byte token (64 hex characters) privately with approved tooling. Configure the web host via approved protected configuration (e.g. environment variable `AgentTokens__<serverId>`). Do not log or commit tokens or use real values in public issues. The agent's `Agent:Endpoint` is the approved HTTPS site URL including any IIS application path plus `/api/agent/metrics/<serverId>`. `Agent:Token` must exactly match that server's host token. Protect the agent folder from non-admin writes; allow only authorized administrators/SYSTEM and LocalService to read its secret config, with LocalService read/execute on executable. Establish ACLs before placing secrets in the folder. Do not store config in a shared or served folder. Host TLS/authentication must allow the explicitly approved bearer-authenticated endpoint without broadening other routes.
+
+For an approved isolated pilot, set `UseAgent: true` on only the selected enabled entry in the private inventory; do not change existing entries. Restart only the approved web app if needed to load token configuration. Run `Install.bat` elevated from the protected local agent directory; it creates only the named automatic Windows service under LocalService. Check service RUNNING, local Application event log privately, dashboard timestamps and actual CPU/RAM/disk values. Stop the agent in the isolated test and verify metrics disappear after 35 seconds while ping/history remain intact. Test invalid/duplicate tokens, invalid/stale payloads, per-server isolation, and existing WMI behavior before considering rollout. Compare CPU/RAM/handles/network usage and verify no secrets appear in logs. Rollback: stop/remove only the agent via elevated `Uninstall.bat`, revoke the token, set `UseAgent: false` or remove the field; restore the previous approved configuration/build if necessary. Do not re-enable failing WMI attempts without administrator approval. No production service installation or live validation has been performed.
