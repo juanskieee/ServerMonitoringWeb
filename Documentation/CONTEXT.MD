@@ -1,6 +1,6 @@
 # Project Context
 
-Updated: November 30, 2026 (UTC+08:00). Source reviewed: `5d1762c`.
+Updated: December 12, 2026 (UTC+08:00). Agent pilot changes are pending build and runtime verification.
 
 See `AGENTS.md` for development rules and `OPERATIONS.MD` for setup and troubleshooting. This document describes the current implementation and serves as the primary technical reference.
 
@@ -10,8 +10,7 @@ See `AGENTS.md` for development rules and `OPERATIONS.MD` for setup and troubles
 
 - One Windows .NET 8 application hosts both Razor Pages and the monitoring worker.
   Stopping or recycling the application stops monitoring; closing the browser does not.
-  Resource collection uses an internal one-shot WMI child process. There is no
-  separate monitoring service is required for ordinary WMI entries; an optional agent may report local metrics for opted-in entries.
+  Resource collection uses an internal one-shot WMI child process by default. No separate monitoring service is required for ordinary WMI entries; an optional agent may report local metrics for opted-in entries.
 
 - `servers.json` in the content root is the only inventory source.
   The worker loads it every collection cycle and the dashboard loads it every request.
@@ -99,6 +98,7 @@ Default structure:
   ping cycle. `HistoryRetentionDays` includes today and applies to dated event CSVs,
   old daily CSVs, and preserved legacy CSVs.
 - Existing monitoring files are not automatically migrated from the previous location.
+
 ## Current verification and open issues
 
 - The original agent pilot was reverted. The new optional pilot is described below.
