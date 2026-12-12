@@ -11,7 +11,7 @@ See `AGENTS.md` for development rules and `OPERATIONS.MD` for setup and troubles
 - One Windows .NET 8 application hosts both Razor Pages and the monitoring worker.
   Stopping or recycling the application stops monitoring; closing the browser does not.
   Resource collection uses an internal one-shot WMI child process. There is no
-  separate monitoring service or agent.
+  separate monitoring service is required for ordinary WMI entries; an optional agent may report local metrics for opted-in entries.
 
 - `servers.json` in the content root is the only inventory source.
   The worker loads it every collection cycle and the dashboard loads it every request.
@@ -101,9 +101,7 @@ Default structure:
 - Existing monitoring files are not automatically migrated from the previous location.
 ## Current verification and open issues
 
-- The agent pilot was reverted; the current application is WMI-only. The cleanup
-  commit removed the separate offline regression project. Historical passing checks
-  do not establish a successful build of the latest commit.
+- The original agent pilot was reverted. The new optional pilot is described below.
 - The operator confirmed IIS acquired the writer lease after a scoped data-directory
   permission correction. The local CPU fallback is retained; the operator reported
   only the four remote WMI failures remained.
@@ -386,3 +384,11 @@ Spacing between sections is controlled by:
 - Ping logs are present on active/error cards and online Metrics Unavailable
   cards; paused/checking cards omit them. Browser animation timing remains
   user-validated; refresh and collection cadence are independent.
+
+## Optional local metrics agent (draft pilot)
+
+- An enabled inventory entry with `UseAgent: true` uses the authenticated local agent rather than WMI; there is no automatic WMI fallback. Default false preserves existing behavior and revision fingerprints. The central ping and outage history remain authoritative and unchanged.
+- `AgentTokens` maps server IDs to separate 64-hex-character bearer tokens in protected host configuration, read at startup. With no valid token the receiver is disabled. Duplicate tokens are not usable. HTTPS only; bounded 8 KiB JSON, 5-second read deadline, timestamp and metric validation, per-server latest-only inbox, rejection of old/replayed/overly frequent samples. No inbound listener or remote commands on the agent. A successful response means accepted in memory, not durable storage.
+- An independent 5-second agent loop under the existing writer lease persists the latest samples, so slow WMI cannot block it. The dashboard masks agent metrics older than 35 seconds. Restart loses the inbox; a fresh agent report is required. Ping status is not inferred from agent reports. Single-processor-group CPU sampling uses GetSystemTimes; unsupported groups report no CPU instead of a misleading result. RAM and fixed disk usage are local.
+- Agent sends a sample after each 5-second delay (plus collection/transmission time); failures back off 30 seconds. No persistent agent history. The agent project is excluded from web compilation/publish and published separately.
+- Verification pending: no SDK in the editing environment, no Windows service or IIS tests performed. .NET 8 ended Microsoft support on 2026-11-10; retained solely per AGENTS.md. This is a review/isolated test candidate, not approval to deploy on production. Verify approved runtime/OS compatibility, TLS, service permissions and security review first.

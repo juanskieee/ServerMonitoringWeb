@@ -8,6 +8,7 @@ public sealed class MonitoringWorker(
     MonitoringOptions options,
     ResultStore store,
     ServerCollector collector,
+    AgentInbox agentInbox,
     ILogger<MonitoringWorker> logger,
     IHostEnvironment environment)
     : BackgroundService
@@ -74,7 +75,10 @@ public sealed class MonitoringWorker(
 
             RunChecksAsync(
                 collectDetails: true,
-                stoppingToken));
+                stoppingToken),
+            agentInbox.Configured
+                ? RunChecksAsync(true, stoppingToken, agentDetails: true)
+                : Task.CompletedTask);
     }
 
     private async Task<FileStream?> AcquireStorageAsync(CancellationToken cancellationToken)
@@ -117,9 +121,10 @@ public sealed class MonitoringWorker(
 
     private async Task RunChecksAsync(
         bool collectDetails,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool agentDetails = false)
     {
-        var intervalSeconds =
+        var intervalSeconds = agentDetails ? 5 :
             collectDetails
                 ? options.DetailsIntervalSeconds
                 : options.PingIntervalSeconds;
@@ -130,7 +135,7 @@ public sealed class MonitoringWorker(
 
         do
         {
-            var loop = collectDetails ? "Metrics" : "Ping";
+            var loop = agentDetails ? "Agent" : collectDetails ? "Metrics" : "Ping";
             var stage = "Inventory load";
             try
             {
@@ -156,7 +161,8 @@ public sealed class MonitoringWorker(
                 await RunServerChecksAsync(
                     inventory,
                     collectDetails,
-                    cancellationToken);
+                    cancellationToken,
+                    agentDetails);
 
                 // Check retention once per UTC day in the ping loop,
                 // including days with no outage events.
@@ -194,16 +200,17 @@ public sealed class MonitoringWorker(
     private async Task RunServerChecksAsync(
         InventoryConfiguration inventory,
         bool collectDetails,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool agentDetails)
     {
         var enabledServers =
             inventory.Servers
-                .Where(server => server.Enabled);
+                .Where(server => server.Enabled && (!collectDetails || server.UseAgent == agentDetails));
 
-        var loop = collectDetails ? "Metrics" : "Ping";
+        var loop = agentDetails ? "Agent" : collectDetails ? "Metrics" : "Ping";
         PruneDiagnostics(loop, enabledServers);
 
-        if (collectDetails)
+        if (collectDetails && !agentDetails)
             collector.PruneRetries(enabledServers);
 
         await Parallel.ForEachAsync(
@@ -226,12 +233,13 @@ public sealed class MonitoringWorker(
                         var currentSnapshot = store.ReadLatest([server])[0];
 
                         stage = "Metrics collection";
-                        var metrics = await collector.CollectMetricsAsync(
-                            server, currentSnapshot.IpAddress, cancellation);
+                        var metrics = agentDetails
+                            ? agentInbox.Read(server, currentSnapshot.IpAddress, DateTimeOffset.UtcNow)
+                            : await collector.CollectMetricsAsync(server, currentSnapshot.IpAddress, cancellation);
 
                         // Only current collector/retry warnings, never raw saved warnings.
                         SetDiagnostic(loop, server.Id, "collection", "warn", metrics.CollectionWarning);
-                        if (environment.IsDevelopment())
+                        if (!agentDetails && environment.IsDevelopment())
                         {
                             SetDiagnostic(loop, server.Id, "WMI account", "info",
                                 metrics.UsedConfiguredWmiCredentials
