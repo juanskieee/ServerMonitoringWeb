@@ -18,12 +18,12 @@ builder.Configuration.AddJsonFile("agentsettings.json", optional: false, reloadO
 var url = builder.Configuration["Agent:Endpoint"];
 var token = builder.Configuration["Agent:Token"];
 if (!Uri.TryCreate(url, UriKind.Absolute, out var endpoint) ||
-    endpoint.Scheme != Uri.UriSchemeHttps || endpoint.UserInfo.Length != 0 ||
+    (endpoint.Scheme != Uri.UriSchemeHttps && endpoint.Scheme != Uri.UriSchemeHttp) || endpoint.UserInfo.Length != 0 ||
     endpoint.Query.Length != 0 || endpoint.Fragment.Length != 0 ||
     !System.Text.RegularExpressions.Regex.IsMatch(endpoint.AbsolutePath, @"/api/agent/metrics/[A-Za-z0-9_-]{1,64}$") ||
     token is not { Length: 64 } || !token.All(Uri.IsHexDigit))
 {
-    Console.Error.WriteLine("Agent requires a trusted HTTPS metrics endpoint and a 64-character hex token.");
+    Console.Error.WriteLine("Agent requires an approved HTTP(S) metrics endpoint and a 64-character hex secret.");
     return 1;
 }
 
