@@ -11,4 +11,3 @@ credentials.dat
 collector.lock
 logs/
 **/agentsettings.json
-appsettings.AgentPrivate.json
