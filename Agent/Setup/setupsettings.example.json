@@ -1,0 +1,8 @@
+{
+  "WebsiteBaseUrl": "http://monitor.example.invalid/ServerMonitoringWeb",
+  "AgentTokens": {
+    "srv01": "REPLACE_WITH_UNIQUE_64_HEX_TOKEN",
+    "srv02": "REPLACE_WITH_UNIQUE_64_HEX_TOKEN",
+    "srv09": "REPLACE_WITH_UNIQUE_64_HEX_TOKEN"
+  }
+}
