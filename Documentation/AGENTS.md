@@ -145,6 +145,10 @@ Avoid:
 
 ---
 
+## DEBUGGING.MD
+
+Maintain reusable diagnostic commands, symptoms, interpretations, and safe resolution steps here. Record confirmed cases without credentials, internal addresses, or raw logs. Keep live validation operator-run and prefer read-only diagnostics before changes.
+
 ## OPERATIONS.MD
 
 `OPERATIONS.MD` contains operational guidance.
