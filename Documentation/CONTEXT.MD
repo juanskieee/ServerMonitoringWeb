@@ -39,7 +39,7 @@ See `AGENTS.md` for development rules, `OPERATIONS.MD` for setup and `DEBUGGING.
 
 - `Models/Configurations.cs` contains `MonitoringOptions`, `MonitoringConfiguration`, and
   `InventoryConfiguration`. Path resolution is defined in `Services/DataPaths.cs`.
-- `PingIntervalSeconds` supports fractional seconds from 1 through 3600 and defaults to 1 second, matching appsettings.json. The existing PeriodicTimer uses that value directly; slow batches still coalesce missed ticks. Metrics remain 10s, per-address metrics timeout 20s, and dashboard polling 3000ms. Settings are read at startup.
+- `PingIntervalSeconds` supports fractional seconds from 1 through 3600 and defaults to 1 second, matching appsettings.json. The existing PeriodicTimer uses that value directly; slow batches still coalesce missed ticks. Repository appsettings sets WMI details to 5s and per-address timeout to 60s; omitted values default to 10s and 20s respectively. Dashboard polling remains 3000ms. Settings are read at startup.
 - Inventory validation uses separate helpers for identity, IP addresses, and optional fields.
   Errors retain their validation order, and non-null entries remain available for display
   even when invalid. Callers check `IsValid` before monitoring or rendering server cards.

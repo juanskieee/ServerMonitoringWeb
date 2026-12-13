@@ -378,9 +378,9 @@ Current repository configuration:
 |----------|----------|----------|
 | DataRoot | Omitted; defaults to `<ProjectRoot>\Logs` | Optional monitoring storage directory |
 | PingIntervalSeconds | 1 | Ping cycle interval in seconds; fractional values from 1 through 3600 |
-| DetailsIntervalSeconds | 10 | Metrics collection interval |
+| DetailsIntervalSeconds | 5 | WMI metrics collection interval (fallback default 10) |
 | PingTimeoutMilliseconds | 1000 | Maximum wait per ping |
-| MetricsTimeoutSeconds | 20 | Per-address child protocol/exit deadline; separate cleanup budget |
+| MetricsTimeoutSeconds | 60 | Per-address child protocol/exit deadline; fallback default 20; separate cleanup budget |
 | MaxConcurrentChecks | 4 | Maximum concurrent checks |
 | HistoryRetentionDays | 7 | Outage/legacy CSV retention, including today (UTC) |
 
@@ -390,7 +390,7 @@ Monitoring defaults and validation ranges are defined by `MonitoringOptions` in:
 Models/Configurations.cs
 ```
 
-If omitted, MetricsTimeoutSeconds defaults to 20, matching appsettings.json.
+If omitted, DetailsIntervalSeconds and MetricsTimeoutSeconds default to 10 and 20 respectively; the repository appsettings.json explicitly configures 5 and 60. Deployed overrides may differ.
 
 ---
 
