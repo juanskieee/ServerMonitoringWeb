@@ -10,6 +10,7 @@ internal sealed class SetupForm : Form
     private readonly Label _status = new() { AutoSize = true, MaximumSize = new Size(450, 0), Text = "Load your private setup configuration." };
     private readonly Button _install = new() { Text = "Install / Update", AutoSize = true, Enabled = false };
     private readonly Button _load = new() { Text = "Load configuration", AutoSize = true };
+    private readonly Button _generate = new() { Text = "Generate token", AutoSize = true };
     private readonly Button _remove = new() { Text = "Uninstall", AutoSize = true };
     private Dictionary<string, string> _tokens = new(StringComparer.OrdinalIgnoreCase);
     private string _baseUrl = "";
@@ -35,13 +36,20 @@ internal sealed class SetupForm : Form
         layout.Controls.Add(new Label { Text = "Server Monitoring Agent", Font = new Font(Font, FontStyle.Bold), AutoSize = true }, 0, 0);
         layout.Controls.Add(new Label { Text = "Select the server you are installing on.", AutoSize = true, Margin = new Padding(0, 12, 0, 6) }, 0, 1);
         layout.Controls.Add(_servers, 0, 2);
-        layout.Controls.Add(_load, 0, 3);
+        var tools = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
+        tools.Controls.AddRange(new Control[] { _load, _generate });
+        layout.Controls.Add(tools, 0, 3);
         layout.Controls.Add(_status, 0, 4);
         layout.Controls.Add(new Label { Text = "Administrator approval required. Verify dashboard readings after setup.", AutoSize = true, MaximumSize = new Size(450, 0) }, 0, 5);
         var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
         buttons.Controls.AddRange(new Control[] { _install, _remove });
         layout.Controls.Add(buttons, 0, 6);
         Controls.Add(layout);
+        _generate.Click += (_, _) =>
+        {
+            using var generator = new TokenGeneratorForm();
+            generator.ShowDialog(this);
+        };
         _load.Click += (_, _) =>
         {
             using var picker = new OpenFileDialog { Filter = "Private setup configuration (*.json)|*.json", CheckFileExists = true };
@@ -80,6 +88,11 @@ internal sealed class SetupForm : Form
                 (uri.Scheme != "http" && uri.Scheme != "https") ||
                 uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
                 throw new InvalidDataException();
+            if (uri.IdnHost.EndsWith(".invalid", StringComparison.OrdinalIgnoreCase))
+            {
+                ShowResult("Website URL required", "Replace the placeholder WebsiteBaseUrl in setupsettings.json with the actual monitoring website URL, then load the configuration again.", MessageBoxIcon.Error);
+                return;
+            }
             var tokens = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in doc.RootElement.GetProperty("AgentTokens").EnumerateObject())
             {
@@ -115,7 +128,7 @@ internal sealed class SetupForm : Form
     private async Task RunOperation(Func<string> operation)
     {
         _busy = true;
-        _install.Enabled = _load.Enabled = _remove.Enabled = _servers.Enabled = false;
+        _install.Enabled = _load.Enabled = _generate.Enabled = _remove.Enabled = _servers.Enabled = false;
         _status.Text = "Working... Do not close setup.";
         try
         {
@@ -133,7 +146,7 @@ internal sealed class SetupForm : Form
         finally
         {
             _busy = false;
-            _load.Enabled = _remove.Enabled = _servers.Enabled = true;
+            _load.Enabled = _generate.Enabled = _remove.Enabled = _servers.Enabled = true;
             SelectionChanged(null, EventArgs.Empty);
         }
     }
