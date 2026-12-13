@@ -1,67 +1,28 @@
 (() => {
     const STORAGE_KEY = "server-monitor-theme";
 
-    applySavedTheme();
-
-    document.addEventListener(
-        "DOMContentLoaded",
-        initializeThemeSelector
-    );
-
-    function applySavedTheme() {
+    // Apply before the dashboard renders to avoid a theme flash.
+    try {
         document.documentElement.dataset.theme =
-            loadTheme();
+            localStorage.getItem(STORAGE_KEY) === "light" ? "light" : "dark";
+    } catch {
+        document.documentElement.dataset.theme = "dark";
     }
 
-    function initializeThemeSelector() {
-        const select =
-            document.getElementById("theme-select");
+    document.addEventListener("DOMContentLoaded", () => {
+        const select = document.getElementById("theme-select");
+        if (!select) return;
 
-        if (!select)
-            return;
-
-        const currentTheme =
-            document.documentElement.dataset.theme;
-
-        select.value = currentTheme;
+        select.value = document.documentElement.dataset.theme;
         select.disabled = false;
-
-        select.addEventListener(
-            "change",
-            handleThemeChange
-        );
-    }
-
-    function handleThemeChange(event) {
-        const theme =
-            event.target.value;
-
-        document.documentElement.dataset.theme =
-            theme;
-
-        saveTheme(theme);
-    }
-
-    function loadTheme() {
-        try {
-            return localStorage.getItem(STORAGE_KEY) === "light"
-                ? "light"
-                : "dark";
-        }
-        catch {
-            return "dark";
-        }
-    }
-
-    function saveTheme(theme) {
-        try {
-            localStorage.setItem(
-                STORAGE_KEY,
-                theme
-            );
-        }
-        catch {
-            // Theme still works for this session.
-        }
-    }
+        select.addEventListener("change", event => {
+            const theme = event.target.value;
+            document.documentElement.dataset.theme = theme;
+            try {
+                localStorage.setItem(STORAGE_KEY, theme);
+            } catch {
+                // Theme still works for this session.
+            }
+        });
+    });
 })();

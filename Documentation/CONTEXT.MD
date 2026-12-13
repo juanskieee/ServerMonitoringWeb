@@ -1,8 +1,8 @@
 # Project Context
 
-Updated: December 12, 2026 (UTC+08:00). Agent pilot changes are pending build and runtime verification.
+Updated: December 13, 2026 (UTC+08:00).
 
-See `AGENTS.md` for development rules and `OPERATIONS.MD` for setup and troubleshooting. This document describes the current implementation and serves as the primary technical reference.
+See `AGENTS.md` for development rules, `OPERATIONS.MD` for setup and `DEBUGGING.MD` for diagnostics. This document describes the current implementation and serves as the primary technical reference.
 
 ---
 
@@ -39,7 +39,7 @@ See `AGENTS.md` for development rules and `OPERATIONS.MD` for setup and troubles
 
 - `Models/Configurations.cs` contains `MonitoringOptions`, `MonitoringConfiguration`, and
   `InventoryConfiguration`. Path resolution is defined in `Services/DataPaths.cs`.
-- `PingIntervalSeconds` supports fractional seconds from 1 through 3600 and defaults to 1 second, matching appsettings.json. The existing PeriodicTimer uses that value directly; slow batches still coalesce missed ticks. Metrics remain 10s, per-address metrics timeout 20s, and dashboard polling 3000ms. Settings are read at startup.
+- `PingIntervalSeconds` supports fractional seconds from 1 through 3600 and defaults to 1 second, matching appsettings.json. The existing PeriodicTimer uses that value directly; slow batches still coalesce missed ticks. Repository appsettings sets WMI details to 5s and per-address timeout to 60s; omitted values default to 10s and 20s respectively. Dashboard polling remains 3000ms. Settings are read at startup.
 - Inventory validation uses separate helpers for identity, IP addresses, and optional fields.
   Errors retain their validation order, and non-null entries remain available for display
   even when invalid. Callers check `IsValid` before monitoring or rendering server cards.
@@ -101,29 +101,15 @@ Default structure:
 
 ## Current verification and open issues
 
-- The original agent pilot was reverted. The new optional pilot is described below.
-- The operator confirmed IIS acquired the writer lease after a scoped data-directory
-  permission correction. The local CPU fallback is retained; the operator reported
-  only the four remote WMI failures remained.
-- Four targets returned access denied during production remote WMI connection.
-  For one affected target, a standalone interactive WMI connection from the
-  production host failed on both configured addresses. The laptop succeeded on
-  one of those addresses and returned RPC unavailable on the other. This
-  reproduces the denial outside IIS; it does not establish its exact cause.
-  Actual password equality, effective authentication policy and the approved
-  network path remain unverified. Do not treat access denied as proof of a bad
-  password or change shared IIS/WMI/DCOM settings on that basis.
-- Current deployment and unattended reliability remain operator-validated.
-  No live probes or build were performed for this documentation cleanup.
-  See Issue #17 for private operational follow-up; do not post raw internal data.
+- Operator reported srv01, srv02 and srv09 working with the local agent. The original remote WMI access-denied cause remains unconfirmed; WMI is retained for non-agent entries. Ping and metric collection remain independent.
+- The operator confirmed IIS acquired the writer lease after a scoped data-directory permission correction. Actual credentials, effective remote authentication policy and approved network path remain operator-owned.
+- Runtime validation is operator-owned. No live probes or Windows build performed for this cleanup. The standalone regression project and retired VB/collection prototype are no longer in the active tree. Prior source and safety review remain recoverable in Git history.
 
 ---
 
 # Production Safety and Known Limits
 
-- `PRODUCTION-SAFETY-AUDIT.MD` retains the prior source-based risk assessment,
-  not a new production approval. Actual inventory, deployment controls and
-  resource use must be verified by the operator.
+- A prior source-based safety review is preserved in Git history; it is not deployment approval. Verify actual inventory, approved network scope, authentication/TLS, endpoint security, least-privilege permissions, backups and runtime/OS support. Do not disable security products or broaden policies to troubleshoot. For approved isolated validation, measure host/child CPU, private bytes, handles, process counts, disk writes and target/provider logs over a representative 24–72 hour soak; no fault injection on production.
 
 - Ping and details use separate awaited batches, each with concurrency four under
   current settings. Slow cycles reduce cadence rather than queue unlimited batches.
@@ -182,8 +168,7 @@ Default structure:
   be supplied by the deployment. Plaintext inventory credentials are copied to
   build/publish output.
 - Long-running resource use and target-provider impact remain unmeasured.
-  The prior audit's qualitative 6/10 judgment is not a current measured score
-  or approval for unattended production operation.
+  No unattended production approval or measured safety score is established. Whole-file writes, repeated remote authentication, stale data, child lifetime, browser traffic and locked-file publishing remain operational risks. Tracked inventory/results and deployment metadata may expose infrastructure; restrict access, review history and rotate exposed secrets under company policy. Removing files from the current tree does not erase history.
 
 ---
 
@@ -385,10 +370,17 @@ Spacing between sections is controlled by:
   cards; paused/checking cards omit them. Browser animation timing remains
   user-validated; refresh and collection cadence are independent.
 
-## Optional local metrics agent (draft pilot)
+## Optional local metrics agent
 
 - An enabled inventory entry with `UseAgent: true` uses the authenticated local agent rather than WMI; there is no automatic WMI fallback. Default false preserves existing behavior and revision fingerprints. The central ping and outage history remain authoritative and unchanged.
 - `AgentTokens` maps server IDs to separate 64-hex-character shared signing secrets in protected host configuration, read at startup. With no valid token the receiver is disabled. Duplicate tokens are not usable. HTTPS by default; opt-in `AgentAllowHttp: true` permits signed HTTP on an approved private network. Both transports require HMAC-SHA256 over the route ID and exact body; the shared secret is never sent. HTTP does not encrypt metrics or authenticate the receiver, and a captured valid report could be replayed within the timestamp window after an inbox reset. No bearer fallback. Bounded 8 KiB JSON, 5-second read deadline, timestamp and metric validation, per-server latest-only inbox, rejection of old/replayed/overly frequent samples. No inbound listener or remote commands on the agent. A successful response means accepted in memory, not durable storage.
 - An independent 5-second agent loop under the existing writer lease persists the latest samples, so slow WMI cannot block it. The dashboard masks agent metrics older than 35 seconds. Restart loses the inbox; a fresh agent report is required. Ping status is not inferred from agent reports. Single-processor-group CPU sampling uses GetSystemTimes; unsupported groups report no CPU instead of a misleading result. RAM and fixed disk usage are local.
 - Agent sends a sample after each 5-second delay (plus collection/transmission time); failures back off 30 seconds. No persistent agent history. The agent project is excluded from web compilation/publish and published separately. The Windows service now uses ServiceBase directly, no generic host/DI/logging pipeline; source-generated JSON, workstation GC and memory-conservation setting aim to reduce working set. Same HMAC protocol and timings. One self-contained Windows executable has an interactive setup path (elevation requested only for setup) and a noninteractive SCM path that does not initialize WinForms. Setup selects a server from a private token map, copies itself and only that server's configuration with restricted ACLs, supports same-ID upgrades and service removal, and displays explicit result/error dialogs. Existing service paths without --service remain compatible. The publish target creates a placeholder setupsettings.json only if absent; private settings remain untracked. No real token is shipped in source or binary. Setup includes a local cryptographic 32-byte token generator (masked by default, explicit copy/reveal); it never reads host secrets or registers a server. Setup rejects placeholder .invalid website hosts.
-- Verification pending: no SDK in the editing environment, no Windows service or IIS tests performed. .NET 8 ended Microsoft support on 2026-11-10; retained solely per AGENTS.md. This is a review/isolated test candidate, not approval to deploy on production. Verify approved runtime/OS compatibility, approved transport, service permissions and security review first. Operator reported original signed HTTP agent worked on srv01. Operator verified the web build after the installer change; the separate agent publish reported CS0104 for TimeoutException. Qualified System.TimeoutException in the stop path. Operator reported both srv01 and srv02 working with the unified executable after correcting the placeholder URL and resolving srv02 clock skew. The original remote WMI access-denied cause remains unconfirmed. Token generator and placeholder guard await operator build/UI verification; memory impact remains unmeasured. Reusable diagnostics are in DEBUGGING.MD.
+- Operator reported all three pilot agents reporting. See DEBUGGING.MD for the URL, clock skew and inventory opt-in cases. The observed private committed memory was 33.99/37.42 MiB on Windows Server 2012 R2 and 11.51 MiB on Server 2022; comparable uptime and srv09 binary identity remain unverified. No memory leak or OS causation established. Token-generator UI and cleanup builds remain operator-validated. .NET 8 is retained per AGENTS.md; its Microsoft support ended November 10, 2026. Confirm approved OS/runtime compatibility and deployment controls; no new production approval is implied.
+
+## Repository structure
+
+- Web: Program.cs, Models, Services, Pages and wwwroot (custom CSS/JS, audio and active application icon).
+- Agent: one separate project containing the service and interactive installer/token generator.
+- Documentation: AGENTS.md (rules), CONTEXT.MD (technical behavior), OPERATIONS.MD (deployment/configuration), DEBUGGING.MD (diagnostics).
+- Runtime inventory and results are retained in the working tree to avoid losing operator data; do not commit private changes. Logs are excluded from build/publish items and created by the worker when missing. The current cleanup removes unused template libraries, retired prototype files and empty tool manifest; the prior audit is retained in Git history.

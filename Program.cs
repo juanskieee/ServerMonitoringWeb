@@ -20,35 +20,41 @@ if (args.FirstOrDefault() == "--collect-once")
 
 var builder = WebApplication.CreateBuilder(args);
 
-var options = BuildMonitoringOptions(builder);
+var options = new MonitoringOptions();
+builder.Configuration.GetSection("Monitoring").Bind(options);
+Validator.ValidateObject(options, new ValidationContext(options), validateAllProperties: true);
 
-var paths = CreateDataPaths(builder);
-
-RegisterServices(
-    builder.Services,
-    options,
-    paths);
+var paths = new DataPaths(builder.Configuration["Monitoring:DataRoot"], builder.Environment.ContentRootPath);
+builder.Services.AddSingleton(paths);
+builder.Services.AddSingleton(options);
+builder.Services.AddSingleton<ResultStore>();
+builder.Services.AddSingleton<ServerCollector>();
+builder.Services.AddSingleton<AgentInbox>();
+// Reload inventory for each dashboard request.
+builder.Services.AddScoped<MonitoringConfiguration>();
+builder.Services.AddScoped<SnapshotStore>();
+builder.Services.AddSingleton<MonitoringWorker>();
+builder.Services.AddHostedService<MonitoringWorker>(provider => provider.GetRequiredService<MonitoringWorker>());
+builder.Services.AddRazorPages();
 
 var app = builder.Build();
 
-app.Logger.LogInformation(
-    "Inventory: {Inventory}",
-    paths.Inventory);
+app.Logger.LogInformation("Inventory: {Inventory}", paths.Inventory);
+app.Logger.LogInformation("Data Directory: {DataDirectory}", paths.DataDirectory);
+app.Logger.LogInformation("Latest Results: {LatestResults}", paths.LatestResults);
+app.Logger.LogInformation("History Directory: {HistoryDirectory}", paths.HistoryDirectory);
 
-app.Logger.LogInformation(
-    "Data Directory: {DataDirectory}",
-    paths.DataDirectory);
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error");
+    app.UseHsts();
+}
 
-app.Logger.LogInformation(
-    "Latest Results: {LatestResults}",
-    paths.LatestResults);
-
-app.Logger.LogInformation(
-    "History Directory: {HistoryDirectory}",
-    paths.HistoryDirectory);
-
-ConfigurePipeline(app);
-
+app.UseStaticFiles();
+app.UseRouting();
+app.UseAuthorization();
+app.MapRazorPages();
+app.MapPost("/api/agent/metrics/{serverId}", AgentEndpoint.ReceiveAsync);
 app.Run();
 
 return 0;
@@ -79,74 +85,4 @@ static async Task<int> RunCollectorModeAsync(string[] args)
         // Do not write exception text or input JSON to stderr.
         return 1;
     }
-}
-
-static MonitoringOptions BuildMonitoringOptions(
-    WebApplicationBuilder builder)
-{
-    var options =
-        new MonitoringOptions();
-
-    builder.Configuration
-        .GetSection("Monitoring")
-        .Bind(options);
-
-    Validator.ValidateObject(
-        options,
-        new ValidationContext(options),
-        validateAllProperties: true);
-
-    return options;
-}
-
-static DataPaths CreateDataPaths(
-    WebApplicationBuilder builder)
-{
-    return new DataPaths(
-        builder.Configuration["Monitoring:DataRoot"],
-        builder.Environment.ContentRootPath);
-}
-
-static void RegisterServices(
-    IServiceCollection services,
-    MonitoringOptions options,
-    DataPaths paths)
-{
-    services.AddSingleton(paths);
-    services.AddSingleton(options);
-
-    services.AddSingleton<ResultStore>();
-    services.AddSingleton<ServerCollector>();
-    services.AddSingleton<AgentInbox>();
-
-    // Reload inventory data for each request so
-    // servers.json changes appear automatically.
-    services.AddScoped<MonitoringConfiguration>();
-
-    services.AddScoped<SnapshotStore>();
-
-    // Runs the background monitoring loops.
-    services.AddSingleton<MonitoringWorker>();
-    services.AddHostedService<MonitoringWorker>(provider => provider.GetRequiredService<MonitoringWorker>());
-
-    services.AddRazorPages();
-}
-
-static void ConfigurePipeline(
-    WebApplication app)
-{
-    if (!app.Environment.IsDevelopment())
-    {
-        app.UseExceptionHandler("/Error");
-        app.UseHsts();
-    }
-
-    app.UseStaticFiles();
-
-    app.UseRouting();
-
-    app.UseAuthorization();
-
-    app.MapRazorPages();
-    app.MapPost("/api/agent/metrics/{serverId}", AgentEndpoint.ReceiveAsync);
 }
