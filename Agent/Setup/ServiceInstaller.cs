@@ -7,7 +7,7 @@ using System.Text.Json;
 
 namespace ServerMonitoringAgentSetup;
 
-internal sealed class SetupException(string message) : Exception(message);
+internal sealed class SetupException(string message) : Exception(message) { }
 
 internal static class ServiceInstaller
 {
@@ -52,10 +52,12 @@ internal static class ServiceInstaller
                 throw new SetupException("Previous setup recovery files exist. Inspect before continuing.");
 
             File.Copy(source, stageExe);
+            ProtectFile(stageExe);
             File.WriteAllText(stageConfig, JsonSerializer.Serialize(new
             {
                 Agent = new { Endpoint = baseUrl + "/api/agent/metrics/" + id, Token = token }
             }, new JsonSerializerOptions { WriteIndented = true }));
+            ProtectFile(stageConfig);
 
             bool created = false, backedUp = false, replaced = false, wasRunning = false;
             using var controller = new ServiceController(Name);
@@ -69,6 +71,8 @@ internal static class ServiceInstaller
                     Stop(controller);
                     File.Copy(ExePath, oldExe);
                     File.Copy(ConfigPath, oldConfig);
+                    ProtectFile(oldExe);
+                    ProtectFile(oldConfig);
                     backedUp = true;
                 }
                 replaced = true;
@@ -171,6 +175,20 @@ internal static class ServiceInstaller
         var dir = new DirectoryInfo(DirectoryPath);
         if (dir.Exists) dir.SetAccessControl(security);
         else dir.Create(security);
+    }
+
+    private static void ProtectFile(string path)
+    {
+        var security = new FileSecurity();
+        security.SetAccessRuleProtection(true, false);
+        foreach (var (sid, rights) in new[]
+        {
+            (WellKnownSidType.BuiltinAdministratorsSid, FileSystemRights.FullControl),
+            (WellKnownSidType.LocalSystemSid, FileSystemRights.FullControl),
+            (WellKnownSidType.LocalServiceSid, FileSystemRights.ReadAndExecute)
+        })
+            security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid, null), rights, AccessControlType.Allow));
+        new FileInfo(path).SetAccessControl(security);
     }
 
     private static void CheckPlainFile(string path)
