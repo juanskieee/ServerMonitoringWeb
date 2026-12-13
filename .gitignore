@@ -11,3 +11,5 @@ credentials.dat
 collector.lock
 logs/
 **/agentsettings.json
+**/setupsettings.json
+**/srv*-token.txt

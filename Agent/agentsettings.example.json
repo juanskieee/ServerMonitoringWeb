@@ -1,6 +1,0 @@
-{
-  "Agent": {
-    "Endpoint": "https://monitor.example.invalid/api/agent/metrics/example",
-    "Token": "REPLACE_WITH_UNIQUE_64_HEX_TOKEN"
-  }
-}

@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Net.Http.Headers;
+using System.Text.Json.Serialization;
 using System.Text.Json;
 using System.Runtime.InteropServices;
 using ServerMonitoringWeb.Models;
@@ -8,16 +10,15 @@ namespace ServerMonitoringAgent;
 
 internal sealed record AgentSettings(Uri Endpoint, string Token);
 
-internal sealed class AgentWorker(AgentSettings settings, ILogger<AgentWorker> logger) : BackgroundService
+internal sealed class AgentWorker(AgentSettings settings)
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    internal async Task RunAsync(CancellationToken stoppingToken)
     {
         using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
         {
             Timeout = TimeSpan.FromSeconds(5)
         };
         var serverId = settings.Endpoint.Segments[^1];
-        var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -44,11 +45,11 @@ internal sealed class AgentWorker(AgentSettings settings, ILogger<AgentWorker> l
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
-                        logger.LogWarning("Local disk reading unavailable.");
+                        Warn("Local disk reading unavailable.");
                     }
                 }
                 var report = new AgentReport(DateTimeOffset.UtcNow, cpu, ram, disks);
-                var payload = JsonSerializer.SerializeToUtf8Bytes(report, jsonOptions);
+                var payload = JsonSerializer.SerializeToUtf8Bytes(report, AgentJsonContext.Default.AgentReport);
                 using var request = new HttpRequestMessage(HttpMethod.Post, settings.Endpoint)
                 {
                     Content = new ByteArrayContent(payload)
@@ -59,7 +60,7 @@ internal sealed class AgentWorker(AgentSettings settings, ILogger<AgentWorker> l
                 using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stoppingToken);
                 if (!response.IsSuccessStatusCode)
                 {
-                    logger.LogWarning("Agent report rejected: HTTP {StatusCode}.", (int)response.StatusCode);
+                    Warn($"Agent report rejected: HTTP {(int)response.StatusCode}.");
                     delay = TimeSpan.FromSeconds(30);
                 }
             }
@@ -69,11 +70,17 @@ internal sealed class AgentWorker(AgentSettings settings, ILogger<AgentWorker> l
             }
             catch (Exception ex)
             {
-                logger.LogWarning("Agent sample/send failed: {ExceptionType}.", ex.GetType().Name);
+                Warn($"Agent sample/send failed: {ex.GetType().Name}.");
                 delay = TimeSpan.FromSeconds(30);
             }
             await Task.Delay(delay, stoppingToken);
         }
+    }
+
+    internal static void Warn(string message)
+    {
+        try { EventLog.WriteEntry("ServerMonitoringAgent", message, EventLogEntryType.Warning); }
+        catch { /* Logging must not stop collection. */ }
     }
 
     private double? ReadMetric(Func<double?> read)
@@ -81,7 +88,7 @@ internal sealed class AgentWorker(AgentSettings settings, ILogger<AgentWorker> l
         try { return read(); }
         catch (Exception ex)
         {
-            logger.LogWarning("Local metric unavailable: {ExceptionType}.", ex.GetType().Name);
+            Warn($"Local metric unavailable: {ex.GetType().Name}.");
             return null;
         }
     }
@@ -108,3 +115,7 @@ internal sealed class AgentWorker(AgentSettings settings, ILogger<AgentWorker> l
         return 100.0 * (status.TotalPhysical - status.AvailablePhysical) / status.TotalPhysical;
     }
 }
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(AgentReport))]
+internal partial class AgentJsonContext : JsonSerializerContext { }
