@@ -1,17 +1,68 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Runtime.Versioning;
+using System.Security.Principal;
 using System.ServiceProcess;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using ServerMonitoringAgent;
 
 [assembly: SupportedOSPlatform("windows")]
 
-if (!OperatingSystem.IsWindows())
-    return 1;
+namespace ServerMonitoringAgent;
 
-using var service = new MonitoringService();
-ServiceBase.Run(service);
-return 0;
+internal static class Program
+{
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        if (!OperatingSystem.IsWindows()) return 1;
+
+        // SCM starts the installed copy without an interactive desktop.
+        // Existing installations without --service remain compatible.
+        if (!Environment.UserInteractive || args.Contains("--service", StringComparer.OrdinalIgnoreCase))
+        {
+            using var service = new MonitoringService();
+            ServiceBase.Run(service);
+            return 0;
+        }
+
+        return RunSetup();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int RunSetup()
+    {
+        try
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
+            {
+                using var elevated = Process.Start(new ProcessStartInfo
+                {
+                    FileName = Environment.ProcessPath ?? throw new InvalidOperationException(),
+                    UseShellExecute = true,
+                    Verb = "runas"
+                });
+                return elevated is null ? 1 : 0;
+            }
+            ApplicationConfiguration.Initialize();
+            Application.Run(new SetupForm());
+            return 0;
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            MessageBox.Show("Administrator approval was cancelled. No installation changes made.",
+                "Server Monitoring Agent", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return 1;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Unable to open setup ({ex.GetType().Name}, 0x{ex.HResult:X8}).",
+                "Server Monitoring Agent", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return 1;
+        }
+    }
+}
 
 internal sealed class MonitoringService : ServiceBase
 {

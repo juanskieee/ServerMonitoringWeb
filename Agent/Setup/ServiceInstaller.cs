@@ -1,11 +1,12 @@
 using Microsoft.Win32;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.ServiceProcess;
 using System.Text.Json;
 
-namespace ServerMonitoringAgentSetup;
+namespace ServerMonitoringAgent;
 
 internal sealed class SetupException(string message) : Exception(message) { }
 
@@ -23,9 +24,9 @@ internal static class ServiceInstaller
         if (!mutex.WaitOne(0)) throw new SetupException("Another setup is running.");
         try
         {
-            var source = Path.Combine(AppContext.BaseDirectory, Name + ".exe");
-            if (!File.Exists(source)) throw new SetupException("The agent executable must be next to setup.");
-            if ((File.GetAttributes(source) & FileAttributes.ReparsePoint) != 0) throw new SetupException("Use an approved local package.");
+            var source = Environment.ProcessPath ?? throw new SetupException("Cannot locate the setup executable.");
+            CheckExternalSetup(source);
+            CheckPlainFile(source);
             var existing = VerifyService();
             if (existing)
             {
@@ -39,7 +40,14 @@ internal static class ServiceInstaller
                     throw new SetupException("Selected server differs from the existing installation. No changes made.");
             }
             else if (Directory.Exists(DirectoryPath))
-                throw new SetupException("Agent folder already exists without a service. Inspect before installing.");
+            {
+                // Older uninstallers could leave their batch scripts/example file behind.
+                // Never overwrite an incomplete installation or unknown files.
+                if (Directory.EnumerateFileSystemEntries(DirectoryPath).Any(path =>
+                    !LegacyFiles.Contains(Path.GetFileName(path), StringComparer.OrdinalIgnoreCase) ||
+                    !File.Exists(path) || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0))
+                    throw new SetupException("Agent folder contains files from an incomplete installation. Use Uninstall to remove known files or inspect recovery files privately.");
+            }
 
             ProtectDirectory();
             EnsureEventSource();
@@ -80,15 +88,16 @@ internal static class ServiceInstaller
                 File.Move(stageConfig, ConfigPath, overwrite: true);
                 if (!existing)
                 {
-                    Sc("create", Name, "binPath=", "\"" + ExePath + "\"", "start=", "auto", "obj=", @"NT AUTHORITY\LocalService", "DisplayName=", "Server Monitoring Agent");
+                    Sc("create", Name, "binPath=", "\"" + ExePath + "\" --service", "start=", "auto", "obj=", @"NT AUTHORITY\LocalService", "DisplayName=", "Server Monitoring Agent");
                     created = true;
                 }
                 controller.Refresh();
                 controller.Start();
                 controller.WaitForStatus(ServiceControllerStatus.Running, Timeout);
             }
-            catch
+            catch (Exception failure)
             {
+                var details = DescribeError(failure);
                 try
                 {
                     if (existing && replaced && backedUp)
@@ -112,11 +121,14 @@ internal static class ServiceInstaller
                         Sc("delete", Name);
                     }
                 }
-                catch { throw new SetupException("Setup failed and recovery was incomplete. Private recovery files retained; contact administrator."); }
-                throw new SetupException("Setup failed. Prior service restored if possible; protected staging/recovery files retained for review.");
+                catch (Exception recovery)
+                {
+                    throw new SetupException(details + " Recovery also failed: " + DescribeError(recovery) + " Protected recovery files retained; contact administrator.");
+                }
+                throw new SetupException(details + " Previous service restored if possible. Protected staging/recovery files retained for review.");
             }
             foreach (var file in new[] { oldExe, oldConfig }) if (File.Exists(file)) File.Delete(file);
-            return $"Agent for {id} is running. Verify fresh CPU, RAM and disk readings on the dashboard.";
+            return $"{(existing ? "Update" : "Installation")} successful for {id}. Windows service is RUNNING. Check the dashboard to confirm that signed metrics are being accepted.";
         }
         finally { mutex.ReleaseMutex(); }
     }
@@ -127,19 +139,35 @@ internal static class ServiceInstaller
         if (!mutex.WaitOne(0)) throw new SetupException("Another setup is running.");
         try
         {
-            if (!VerifyService()) return "The service is not installed. Inspect any remaining protected files privately.";
-            using (var controller = new ServiceController(Name)) Stop(controller);
-            Sc("delete", Name);
-            foreach (var path in new[] { ExePath, ConfigPath })
+            CheckExternalSetup(Environment.ProcessPath ?? throw new SetupException("Cannot locate setup."));
+            var existing = VerifyService();
+            if (existing)
+            {
+                using (var controller = new ServiceController(Name)) Stop(controller);
+                Sc("delete", Name);
+                // SCM deletion can be pending while another process has a handle.
+                var deadline = DateTime.UtcNow.AddSeconds(10);
+                while (VerifyService())
+                {
+                    if (DateTime.UtcNow >= deadline)
+                        throw new SetupException("Service stopped but deletion is pending. Close Services and retry after deletion completes. Installed files were retained.");
+                    Thread.Sleep(250);
+                }
+            }
+            if (!Directory.Exists(DirectoryPath))
+                return existing ? "Uninstallation successful. Service removed." : "Agent is already uninstalled.";
+            ProtectDirectory();
+            // Remove only known agent files; preserve unknown and rollback files.
+            foreach (var path in new[] { ExePath, ConfigPath }.Concat(LegacyFiles.Select(name => Path.Combine(DirectoryPath, name))))
             {
                 if (!File.Exists(path)) continue;
                 CheckPlainFile(path);
                 File.Delete(path);
             }
-            // Do not recursively delete unknown or recovery files.
-            if (Directory.Exists(DirectoryPath) && !Directory.EnumerateFileSystemEntries(DirectoryPath).Any())
-                Directory.Delete(DirectoryPath);
-            return "Service removed. Revoke its host token and update monitoring configuration separately.";
+            if (Directory.EnumerateFileSystemEntries(DirectoryPath).Any())
+                throw new SetupException("Service is absent, but unknown or recovery files remain in the protected agent folder. Inspect them privately; they were not deleted.");
+            Directory.Delete(DirectoryPath);
+            return "Uninstallation successful. Service and installed agent files removed. Host token and inventory settings are managed separately.";
         }
         finally { mutex.ReleaseMutex(); }
     }
@@ -153,11 +181,32 @@ internal static class ServiceInstaller
         var image = (key.GetValue("ImagePath") as string)?.Trim();
         var account = key.GetValue("ObjectName") as string;
         if (!string.Equals(image, "\"" + ExePath + "\"", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(image, ExePath, StringComparison.OrdinalIgnoreCase))
+            !string.Equals(image, ExePath, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(image, "\"" + ExePath + "\" --service", StringComparison.OrdinalIgnoreCase))
             throw new SetupException("Existing service has an unexpected executable path. No changes made.");
         if (!string.Equals(account, @"NT AUTHORITY\LocalService", StringComparison.OrdinalIgnoreCase))
             throw new SetupException("Existing service has an unexpected account. No changes made.");
         return true;
+    }
+
+    private static readonly string[] LegacyFiles = { "Install.bat", "Uninstall.bat", "agentsettings.example.json" };
+
+    private static void CheckExternalSetup(string source)
+    {
+        if (Path.GetFullPath(source).StartsWith(DirectoryPath.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new SetupException("Run setup from the approved external package, not from the installed Program Files folder.");
+    }
+
+    internal static string DescribeError(Exception ex)
+    {
+        if (ex is SetupException) return ex.Message;
+        for (Exception? cause = ex; cause is not null; cause = cause.InnerException)
+            if (cause is Win32Exception win32)
+                return $"Windows error {win32.NativeErrorCode} ({win32.Message}).";
+        if (ex is System.ServiceProcess.TimeoutException or System.TimeoutException)
+            return "Windows service did not reach the requested state before the timeout.";
+        // Avoid raw exception text from private configuration or paths.
+        return $"{ex.GetType().Name} (0x{ex.HResult:X8}).";
     }
 
     private static void ProtectDirectory()
@@ -221,7 +270,9 @@ internal static class ServiceInstaller
         };
         foreach (var arg in args) start.ArgumentList.Add(arg);
         using var process = Process.Start(start) ?? throw new SetupException("Unable to contact Service Control Manager.");
-        if (!process.WaitForExit(25000) || process.ExitCode != 0)
-            throw new SetupException("Service Control Manager operation failed. Inspect service status privately.");
+        if (!process.WaitForExit(25000))
+            throw new SetupException($"Service Control Manager {args[0]} timed out.");
+        if (process.ExitCode != 0)
+            throw new SetupException($"Service Control Manager {args[0]} failed (Windows error {process.ExitCode}).");
     }
 }
