@@ -1,9 +1,9 @@
 # Running and Configuring the Monitor
 
-Updated: November 30, 2026 (UTC+08:00).
+Updated: December 13, 2026 (UTC+08:00).
 
 See `CONTEXT.MD` for implementation details and known limitations.
-See `AGENTS.md` for development rules and project constraints.
+See `AGENTS.md` for development rules and `DEBUGGING.MD` for diagnostic commands.
 
 ---
 
@@ -352,7 +352,7 @@ The app uses the configured WMI credentials and packet privacy. Keep
 changes apply on the next collection cycle.
 
 The supported inventory fields are Id, Name, IpAddresses, ComputerName,
-WmiHostName, Username, Password and Enabled. Unknown fields are rejected. Preserve existing
+WmiHostName, Username, Password, Enabled and UseAgent. Unknown fields are rejected. Preserve existing
 server IDs; ordering uses the IDs in the inventory.
 
 ---
@@ -420,166 +420,7 @@ unaffected. Shared accounts still require administrator-managed lockout policy.
 
 # Dashboard Configuration
 
-## Typography
-
-Edit the typography tokens in:
-
-```text
-wwwroot/css/site.css
-```
-
-All dashboard text derives from root typography tokens.
-
-Cards do not override font sizes.
-
-| Variable | Usage |
-|-----------|---------|
-| --font-sm | Labels, IPs, status, ping logs, theme selector |
-| --font-base | Body text and spacing baseline |
-| --font-md | Server names and drive percentages |
-| --font-lg | Dashboard title |
-| --font-xl | CPU/RAM/Disk KPI values |
-
-Example:
-
-```css
---font-xl: 1.75rem;
-```
-
-Increase to:
-
-```css
---font-xl: 2rem;
-```
-
-for larger KPI values.
-
-### Scaling
-
-Root font-size:
-
-- Scales with viewport height
-- Caps at 95% browser default size on desktop
-- Shrinks proportionally on smaller screens
-
-The two-column layout uses a reduced scale so four rows continue fitting inside the viewport.
-
-Individual components should not be manually resized unless a design change requires it.
-
----
-
-## Layout Spacing
-
-The primary card spacing token is:
-
-```css
---card-section-gap
-```
-
-Example:
-
-```css
---card-section-gap: 0.75rem;
-```
-
-This controls spacing between:
-
-- Heading
-- Utilization section
-- Information section
-
-Badge padding is controlled independently through:
-
-```css
-.status
-```
-
-and does not affect section spacing.
-
----
-
-## Color System
-
-Theme tokens are defined in:
-
-```text
-wwwroot/css/site.css
-```
-
-Dark mode:
-
-```css
-:root
-```
-
-Light mode:
-
-```css
-:root[data-theme="light"]
-```
-
-### Shared Semantic Tokens
-
-| Token | Purpose |
-|---------|---------|
-| --page | Background |
-| --surface | Card surface |
-| --surface-2 | Secondary panels |
-| --line | Borders, guides, tracks |
-| --muted | Secondary text |
-| --accent | Interactive emphasis |
-
-Component styling derives from these shared tokens.
-
-Cards use:
-
-- 1px borders
-- No shadows
-
-Status badges use:
-
-- Tinted backgrounds
-- Tinted borders
-- No glow effects
-
----
-
-## Utilization Colors
-
-CPU, RAM, DISK donuts and per-drive meters share one utilization palette.
-
-Current thresholds:
-
-| Usage | State |
-|---------|---------|
-| 0-44% | Good |
-| 45-64% | Elevated |
-| 65-79% | Warning |
-| 80-89% | High |
-| 90-100% | Critical |
-
-`dashboard.js` applies utilization classes using:
-
-```javascript
-getUsageState()
-```
-
-Design rules:
-
-- Connectivity state remains visually stronger than utilization.
-- Healthy utilization remains visually quiet.
-- Warning and critical utilization draw attention.
-- Missing values use neutral tracks.
-
-### Connector Guides
-
-Connector guides:
-
-- Use neutral `--line`
-- Never inherit utilization colors
-- Never inherit status colors
-- Have no arrowheads
-- Render even when metrics are unavailable
+Edit root typography (`--font-sm`, `--font-base`, `--font-md`, `--font-lg`, `--font-xl`), card spacing (`--card-section-gap`), and theme/semantic colors in `wwwroot/css/site.css`. Avoid card-level font overrides. Utilization thresholds in `dashboard.js` are 0–44 good, 45–64 elevated, 65–79 warning, 80–89 high and 90–100 critical. Missing values remain neutral. See CONTEXT.MD for layout and rendering behavior.
 
 ---
 
@@ -746,9 +587,9 @@ The application does not modify target systems.
 Runtime network and IIS verification remains the responsibility of the authorized operator.
 Do not infer target failure from an off-network development environment.
 
-## Optional local metrics agent — isolated pilot only
+## Optional local metrics agent — approved deployment only
 
-The agent is disabled by default. Before any production installation, obtain owner/security approval, verify supported OS/runtime (the prescribed .NET 8 is out of support as of November 10, 2026), compatible x64 Windows, trusted HTTPS or explicitly approved signed HTTP on the internal network, approved outbound routing and an administrator-protected installation directory. Do not weaken IIS authentication, TLS, or network security. See https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core and https://learn.microsoft.com/en-us/dotnet/core/install/windows.
+Agent mode is disabled by default (UseAgent omitted or false). Before any production installation, obtain owner/security approval, verify supported OS/runtime (the prescribed .NET 8 is out of support as of November 10, 2026), compatible x64 Windows, trusted HTTPS or explicitly approved signed HTTP on the internal network, approved outbound routing and an administrator-protected installation directory. Do not weaken IIS authentication, TLS, or network security. See https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core and https://learn.microsoft.com/en-us/dotnet/core/install/windows.
 
 Publish the combined installer/service executable into a clean, private output folder on the authorized Windows development PC:
 
@@ -758,7 +599,7 @@ dotnet publish .\Agent\ServerMonitoringAgent.csproj -c Release -r win-x64 --self
 
 Use a verified/signed package with normal owner approval. Publish creates `setupsettings.json` with placeholders only if it does not already exist. Edit that private output file directly and enter the approved website base URL (including IIS application path) and matching unique 64-hex secrets from the effective host AgentTokens configuration. Use the installer’s Generate token button to create a new random secret locally; copy the same value into both protected configurations. Generation alone does not register the server or alter either file. Rotate exposed secrets before use. Keep the master token map on approved administrator-only storage, never Git or a shared/served folder. Prefer a per-target copy containing only its selected token; a multi-server map exposes all included secrets to anyone who can read it. Transfer privately, do not retain the map on targets. No secret is embedded in the executable. Never copy the existing service's private configuration between servers.
 
-The installer rejects placeholder .invalid hosts; correct WebsiteBaseUrl before installation. For new agents the host must already have the selected unique AgentTokens entry and UseAgent true in private inventory. Enable AgentAllowHttp only for an approved restricted internal HTTP route; HTTP exposes metrics and does not authenticate the receiver. Restart only the monitoring app when host configuration changes. Existing configured agents require no web changes. Double-click ServerMonitoringAgent.exe from the external package, accept UAC, select the correct ID, click Install / Update and confirm. It shows a result dialog with the service state or a specific sanitized failure. Setup installs to Program Files under LocalService, copies only the selected secret, registers an Application event source and starts the service. Existing installation may be updated only for the same ID; setup stops it and attempts rollback on startup failure. If recovery files remain, inspect privately before retrying. Uninstall removes only the named service and known installed files, not arbitrary files; revoke host token and adjust inventory separately. Remove private staging copies under the approved policy.
+The installer rejects placeholder .invalid hosts; correct WebsiteBaseUrl before installation. For new agents, verify the actual published host configuration: a unique AgentTokens entry, Enabled true and UseAgent true for the selected inventory ID. Missing UseAgent leaves the server on WMI even if installation succeeds. Enable AgentAllowHttp only for an approved restricted internal HTTP route; HTTP exposes metrics and does not authenticate the receiver. Restart only the monitoring app when host configuration changes. Existing configured agents require no web changes. Double-click ServerMonitoringAgent.exe from the external package, accept UAC, select the correct ID, click Install / Update and confirm. It shows a result dialog with the service state or a specific sanitized failure. Setup installs to Program Files under LocalService, copies only the selected secret, registers an Application event source and starts the service. Existing installation may be updated only for the same ID; setup stops it and attempts rollback on startup failure. If recovery files remain, inspect privately before retrying. Uninstall removes only the named service and known installed files, not arbitrary files; revoke host token and adjust inventory separately. Remove private staging copies under the approved policy.
 
 Verify actual dashboard CPU/RAM/disk values and Application event log after install/update; Running alone is not authentication. Test one approved target first, verify stop/stale behavior, replay rejection, existing WMI and recovery, and compare steady-state working set/private bytes with the original service under equivalent load. No production service installation or live validation performed by the assistant. Close the setup UI after acknowledging the result; the installed copy runs in service mode without initializing the UI. The combined executable may affect memory usage; benchmark again. Uninstall may preserve unknown/recovery files and explicitly reports pending removal.
 

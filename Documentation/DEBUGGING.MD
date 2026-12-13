@@ -52,6 +52,20 @@ Run on the affected target in elevated Windows PowerShell. Enter the actual appr
 
 ```
 
+If provider-filtered Get-WinEvent fails with "The parameter is incorrect" or no registered manifest provider is found, use the classic Application event source instead. This does not require reading the protected token file:
+
+```powershell
+Get-Service ServerMonitoringAgent | Format-List Name,Status,StartType
+Get-EventLog -LogName Application -Source ServerMonitoringAgent -After (Get-Date).AddMinutes(-10) -ErrorAction Stop |
+    Select-Object -First 12 | ForEach-Object {
+        $m = [regex]::Match([string]$_.Message,'Agent report rejected: HTTP \d{3}|Agent sample/send failed: [A-Za-z0-9_.]+|Local metric unavailable: [A-Za-z0-9_.]+|Invalid or unreadable agent configuration|Local disk reading unavailable')
+        if ($m.Success) { $_.TimeGenerated.ToString('s') + ' ' + $m.Value }
+        else { 'Agent event ID: ' + $_.EventID }
+    }
+```
+
+An ordinary account may receive access denied when reading installed agentsettings.json. This is expected for the protected secret; use authorized elevated PowerShell or request an administrator. Do not loosen ACLs. An event query failure does not prove there were no warnings.
+
 If URL wrong, edit the external private setupsettings.json, select the existing ID and use Install / Update. Do not uninstall a working agent. Valid token format does not prove matching secrets. If 401, compare the installed token and current effective host token privately; account for environment overrides and previously exposed secrets. Correct only the affected configuration.
 
 ## 3. TCP and HTTP connectivity
@@ -251,10 +265,41 @@ Get-Process ServerMonitoringAgent -ErrorAction SilentlyContinue | Select-Object 
 
 Use external installer for same-ID update/uninstall; inspect explicit result dialog. If deletion pending, close Services and retry after deletion; do not force-remove unknown/recovery files. Measure service process only, after closing setup, under comparable steady-state load. Running does not prove metrics acceptance.
 
+### Compare actual service memory
+
+Run on each target with the setup UI closed. Compare identical binaries, similar uptime and healthy report cadence. The service PID excludes the interactive setup process. If the protected EXE cannot be hashed, ask an authorized administrator rather than changing ACLs.
+
+```powershell
+& {
+    $s = Get-CimInstance Win32_Service -Filter "Name='ServerMonitoringAgent'"
+    if ($s.State -ne 'Running' -or $s.ProcessId -eq 0) { throw 'Agent service not running' }
+    $p = Get-Process -Id $s.ProcessId
+    $os = Get-CimInstance Win32_OperatingSystem
+    $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$($s.ProcessId)"
+    $hash = 'Unavailable'
+    try { $hash = (Get-FileHash -LiteralPath (Join-Path $env:ProgramFiles 'ServerMonitoringAgent\ServerMonitoringAgent.exe') -Algorithm SHA256 -ErrorAction Stop).Hash } catch {}
+    [pscustomobject]@{
+        OS = $os.Caption
+        OSBuild = $os.BuildNumber
+        AgentSHA256 = $hash
+        UptimeMinutes = if ($proc.CreationDate) { [math]::Round(((Get-Date)-$proc.CreationDate).TotalMinutes,1) }
+        WorkingSetMiB = [math]::Round($p.WorkingSet64/1MB,2)
+        PeakWorkingSetMiB = [math]::Round($p.PeakWorkingSet64/1MB,2)
+        PrivateMiB = [math]::Round($p.PrivateMemorySize64/1MB,2)
+        Threads = $p.Threads.Count
+        Handles = $p.HandleCount
+    } | Format-List
+}
+```
+
+Working set is resident memory, peak is a lifetime high-water mark, and private bytes are private committed memory. Compare repeated healthy snapshots; a single snapshot does not establish a leak. Do not force GC, trim working sets, cap memory, or restart solely to reduce a displayed number.
+
 ## 8. Confirmed troubleshooting cases
 
 - srv01 and srv02: installed endpoint retained placeholder hostname, causing repeated HttpRequestException and no recent matching POSTs. Correcting the URL and updating same-ID installation restored srv01.
 - srv02: after URL correction, HTTP 400 persisted. GET 405, valid fixed-drive readings and approximately -111 seconds clock offset were observed. W32Time reported Free-running System Clock and resync initially failed. Operator subsequently reported recovery; exact remediation not supplied. Clock skew was the leading explanation, not independently confirmed by receiver logs.
+- srv09: service installed and reachable; classic Application log reported 401. Operator reported recovery after adding UseAgent true to the published inventory entry. In current source HMAC is checked before inventory matching (an unmatched inventory entry returns 404); the exact cause of earlier 401 was not independently established. Verify all prerequisites (enabled entry, UseAgent true, unique matching host/installer token, correct URL, synchronized clock, running service and fresh dashboard metrics).
+- Memory baseline: srv01 and srv02 had identical EXE hashes on Server 2012 R2, private bytes 33.99/37.42 MiB after roughly 45–47 minutes. srv09 (Server 2022) reported 11.51 MiB after 8.9 minutes; hash unavailable. OS, uptime and version differences are confounders; no leak established.
 - Both original WMI access denied and RPC unavailability remain separate from local agent reporting. Do not infer root cause from agent success.
 
 Keep this guide updated when new failures are diagnosed. No credentials, production endpoints or raw incident transcripts belong here.
