@@ -1,17 +1,8 @@
+using System.Drawing;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace ServerMonitoringAgentSetup;
-
-internal static class Program
-{
-    [STAThread]
-    private static void Main()
-    {
-        ApplicationConfiguration.Initialize();
-        Application.Run(new SetupForm());
-    }
-}
+namespace ServerMonitoringAgent;
 
 internal sealed class SetupForm : Form
 {
@@ -27,6 +18,7 @@ internal sealed class SetupForm : Form
     internal SetupForm()
     {
         Text = "Server Monitoring Agent Setup";
+        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? SystemIcons.Application;
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(510, 310);
         MinimumSize = new Size(530, 350);
@@ -68,7 +60,11 @@ internal sealed class SetupForm : Form
         };
         FormClosing += (_, e) => { if (_busy) e.Cancel = true; };
         var localConfig = Path.Combine(AppContext.BaseDirectory, "setupsettings.json");
-        if (File.Exists(localConfig)) LoadConfiguration(localConfig);
+        Shown += (_, _) =>
+        {
+            if (File.Exists(localConfig)) LoadConfiguration(localConfig);
+            else ShowResult("Configuration needed", "setupsettings.json was not found next to the executable. Edit or load your private configuration to install. Uninstall remains available.", MessageBoxIcon.Warning);
+        };
     }
 
     private void LoadConfiguration(string path)
@@ -104,8 +100,14 @@ internal sealed class SetupForm : Form
         }
         catch
         {
-            _status.Text = "Invalid setup configuration. Check the website URL and unique 64-hex-character secrets privately.";
+            ShowResult("Configuration error", "Invalid setupsettings.json. Enter a valid website URL and at least one unique 64-character hexadecimal token. No tokens are displayed.", MessageBoxIcon.Error);
         }
+    }
+
+    private void ShowResult(string title, string message, MessageBoxIcon icon)
+    {
+        _status.Text = message;
+        MessageBox.Show(this, message, title, MessageBoxButtons.OK, icon);
     }
 
     private void SelectionChanged(object? sender, EventArgs e) => _install.Enabled = !_busy && _servers.SelectedItem is string;
@@ -115,9 +117,19 @@ internal sealed class SetupForm : Form
         _busy = true;
         _install.Enabled = _load.Enabled = _remove.Enabled = _servers.Enabled = false;
         _status.Text = "Working... Do not close setup.";
-        try { _status.Text = await Task.Run(operation); }
-        catch (SetupException ex) { _status.Text = ex.Message; }
-        catch (Exception ex) { _status.Text = $"Setup failed ({ex.GetType().Name}). Inspect the installation privately before retrying."; }
+        try
+        {
+            var result = await Task.Run(operation);
+            ShowResult("Operation completed", result, MessageBoxIcon.Information);
+        }
+        catch (SetupException ex)
+        {
+            ShowResult("Setup failed", ex.Message, MessageBoxIcon.Error);
+        }
+        catch (Exception ex)
+        {
+            ShowResult("Setup failed", ServiceInstaller.DescribeError(ex) + " Inspect the local installation before retrying.", MessageBoxIcon.Error);
+        }
         finally
         {
             _busy = false;

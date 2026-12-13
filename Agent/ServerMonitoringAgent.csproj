@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>../wwwroot/LSDMonitoring.ico</ApplicationIcon>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -10,7 +12,7 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <DebugType>none</DebugType>
     <ServerGarbageCollection>false</ServerGarbageCollection>
-    <DefaultItemExcludes>$(DefaultItemExcludes);Setup/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Setup/bin/**;Setup/obj/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.0" />
@@ -21,4 +23,10 @@
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
     <None Update="agentsettings.json;setupsettings.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
   </ItemGroup>
+  <!-- Publish a safe editable config once; never overwrite an operator's private tokens. -->
+  <Target Name="CreateSetupSettings" AfterTargets="Publish">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)/Setup/setupsettings.template.json"
+          DestinationFiles="$(PublishDir)setupsettings.json"
+          Condition="!Exists('$(PublishDir)setupsettings.json')" />
+  </Target>
 </Project>
