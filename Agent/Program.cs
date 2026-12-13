@@ -61,7 +61,7 @@ internal sealed class MonitoringService : ServiceBase
             try
             {
                 if (!_worker.Wait(TimeSpan.FromSeconds(15)))
-                    throw new TimeoutException("Agent worker did not stop in time.");
+                    throw new System.TimeoutException("Agent worker did not stop in time.");
             }
             catch (AggregateException ex) when (ex.InnerExceptions.All(e => e is OperationCanceledException)) { }
         }
